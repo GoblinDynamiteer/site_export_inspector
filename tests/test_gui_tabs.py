@@ -241,8 +241,18 @@ def test_runkeeper_tab_loads_activities_and_map(window, make_snapshot, monkeypat
     assert view.base_url.toString() == "https://carto.com/"
     assert "basemaps.cartocdn.com" in view.html
     assert "tile.openstreetmap.org" not in view.html
+    assert "?key=" not in view.html
+    assert not runkeeper_tab.map_hint.isHidden()
     snapshot.add("map html", view.html)
     snapshot.assert_matches()
+
+    common.save_map_tile_key("key with/odd&chars")
+    runkeeper_tab.show_map()
+    assert (
+        '"https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=key%20with%2Fodd%26chars"'
+        in view.html
+    )
+    assert runkeeper_tab.map_hint.isHidden()
 
 
 def test_loading_remembers_input_paths(window, tmp_path) -> None:

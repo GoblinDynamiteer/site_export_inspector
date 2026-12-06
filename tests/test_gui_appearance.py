@@ -102,6 +102,7 @@ def test_settings_dialog_apply_saves_and_applies(app) -> None:
     assert [dialog.categories.item(i).text() for i in range(dialog.categories.count())] == [
         "Appearance",
         "Detail panes",
+        "Map",
     ]
 
     dialog.scale_slider.setValue(130)
@@ -115,6 +116,23 @@ def test_settings_dialog_apply_saves_and_applies(app) -> None:
 
     dialog.restore_defaults()
     assert dialog.pending() == AppearanceSettings()
+
+
+def test_settings_dialog_saves_and_clears_map_tile_key(app) -> None:
+    dialog = SettingsDialog()
+    assert dialog.map_tile_key.text() == ""
+
+    dialog.map_tile_key.setText("  example-key  ")
+    dialog.apply()
+    assert common.map_tile_key() == "example-key"
+    dialog.restore_defaults()
+    assert dialog.map_tile_key.text() == "  example-key  "
+    assert SettingsDialog().map_tile_key.text() == "example-key"
+
+    dialog.map_tile_key.setText("")
+    dialog.apply()
+    assert common.map_tile_key() == ""
+    assert not common.app_settings().contains(common.MAP_TILE_KEY_SETTING)
 
 
 def test_main_window_text_scale_steps(app) -> None:

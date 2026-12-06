@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QListWidget,
     QSlider,
     QSpinBox,
@@ -33,6 +34,9 @@ from export_inspector.gui.appearance import (
     monospace_families,
     save_appearance,
 )
+from export_inspector.gui.common import map_tile_key, save_map_tile_key
+
+CARTO_KEY_URL = "https://carto.com/basemaps/apikey"
 
 
 class SettingsDialog(QDialog):
@@ -77,6 +81,19 @@ class SettingsDialog(QDialog):
         detail_form.addRow("Family", self.detail_family)
         detail_form.addRow("Size", self.detail_size)
         self.add_page("Detail panes", detail_form)
+
+        self.map_tile_key = QLineEdit(map_tile_key())
+        self.map_tile_key.setPlaceholderText("Not set")
+        map_form = QFormLayout()
+        map_form.addRow("CARTO API key", self.map_tile_key)
+        map_hint = QLabel(
+            "Runkeeper's route map uses CARTO basemap tiles, which need a key. Request a free "
+            f'non-commercial key at <a href="{CARTO_KEY_URL}">{CARTO_KEY_URL}</a>. '
+            "Leave its website restrictions empty."
+        )
+        map_hint.setWordWrap(True)
+        map_hint.setOpenExternalLinks(True)
+        self.add_page("Map", map_form, map_hint)
 
         self.preview_text = QLabel("Example Pale Ale · Sample Brewery · 3.75")
         self.preview_mono = QLabel("2026-10-10 18:42  check-in #128")
@@ -166,11 +183,13 @@ class SettingsDialog(QDialog):
         self.preview_mono.setFont(detail_font(appearance))
 
     def restore_defaults(self) -> None:
+        """Reset the text settings; the map tile key is kept."""
         self.set_controls(AppearanceSettings())
 
     def apply(self) -> None:
         appearance = self.pending()
         save_appearance(appearance)
+        save_map_tile_key(self.map_tile_key.text())
         apply_appearance(appearance)
         self.update_preview()
 

@@ -59,3 +59,20 @@ def dialog_start_path(key: str, fallback: str = "") -> str:
     if path.parent.exists():
         return str(path.parent)
     return fallback
+
+
+MAP_TILE_KEY_SETTING = "runkeeper/map_tile_key"
+
+
+def map_tile_key() -> str:
+    """Return the saved CARTO basemaps API key for the embedded map, or "" if none."""
+    return settings_text(MAP_TILE_KEY_SETTING).strip()
+
+
+def save_map_tile_key(key: str) -> None:
+    """Save the CARTO basemaps API key; an empty key removes the setting."""
+    key = key.strip()
+    if key:
+        app_settings().setValue(MAP_TILE_KEY_SETTING, key)
+    else:
+        app_settings().remove(MAP_TILE_KEY_SETTING)
