@@ -316,7 +316,7 @@ class UntappdTab(QWidget):
 
         try:
             self.entries = untappd.load_export(Path(input_path))
-        except Exception as exc:
+        except (Exception, SystemExit) as exc:
             QMessageBox.critical(self, "Load failed", str(exc))
             return
 

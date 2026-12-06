@@ -16,7 +16,7 @@ import zipfile
 
 import pytest
 from PySide6.QtCore import QElapsedTimer
-from PySide6.QtWidgets import QApplication, QFileDialog, QTabWidget, QWidget
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QTabWidget, QWidget
 
 from export_inspector import google_mail
 from export_inspector.gui import common
@@ -255,3 +255,26 @@ def test_loading_remembers_input_paths(window, tmp_path) -> None:
 
     assert common.settings_text("untappd/input_path") == str(FIXTURES / "untappd" / "checkins_multi.json")
     assert common.settings_text("google_mail/input_path") == str(FIXTURES / "gmail" / "sample.mbox")
+
+
+@pytest.mark.parametrize(
+    ("title", "load"),
+    [
+        ("Messenger", "load_chat"),
+        ("Google Mail", "load_mail"),
+        ("Untappd", "load_export"),
+        ("Runkeeper", "load_export"),
+    ],
+)
+def test_loading_a_missing_path_shows_an_error(window, monkeypatch, tmp_path, title, load) -> None:
+    """A missing input file must show a dialog, not exit the app (loaders raise SystemExit)."""
+
+    errors: list[str] = []
+    for kind in ("critical", "warning"):
+        monkeypatch.setattr(QMessageBox, kind, lambda _parent, _title, text, *a, **k: errors.append(text))
+    widget = tab(window, title)
+    missing = tmp_path / "missing-export"
+    widget.path_edit.setText(str(missing))
+    getattr(widget, load)()
+    assert len(errors) == 1
+    assert str(missing) in errors[0]
