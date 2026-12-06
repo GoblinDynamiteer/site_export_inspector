@@ -31,6 +31,7 @@ from export_inspector.gui.common import (
     DEFAULT_TIMEZONE,
     dialog_start_path,
     line_edit,
+    map_tile_key,
     remember_text,
     settings_text,
 )
@@ -99,6 +100,12 @@ class RunkeeperTab(QWidget):
         self.show_map_button = QPushButton("Show Map")
         self.show_map_button.clicked.connect(self.show_map)
         self.show_map_button.setEnabled(False)
+        self.map_hint = QLabel(
+            "No map tile key: the map shows \"API KEY REQUIRED\" tiles. "
+            "Add a free CARTO basemaps key in File → Settings → Map."
+        )
+        self.map_hint.setWordWrap(True)
+        self.map_hint.setVisible(False)
         self.map_view: QWebEngineView | None = None
         self.map_layout = QVBoxLayout()
 
@@ -132,6 +139,7 @@ class RunkeeperTab(QWidget):
         detail_layout = QVBoxLayout(detail_box)
         detail_layout.addWidget(self.detail_text)
         detail_layout.addWidget(self.show_map_button)
+        detail_layout.addWidget(self.map_hint)
         detail_layout.addLayout(self.map_layout)
         root.addWidget(detail_box, 2)
 
@@ -261,12 +269,14 @@ class RunkeeperTab(QWidget):
     def show_map(self) -> None:
         """Render the selected activity's route in the embedded map.
 
-        The web view is created on first use. Errors are shown in a dialog.
+        The web view is created on first use. Errors are shown in a dialog. Tiles use
+        the CARTO key from File > Settings; without one a hint says how to add it.
         """
         if self.selected_activity is None:
             return
 
         activity = self.selected_activity
+        tile_key = map_tile_key()
         cache_key = (str(activity.archive_path), activity.file_name)
         try:
             points = self.route_points_cache.get(cache_key)
@@ -279,10 +289,13 @@ class RunkeeperTab(QWidget):
                 activity,
                 points,
                 self.timezone_edit.text().strip() or DEFAULT_TIMEZONE,
+                tile_key,
             )
         except Exception as exc:
             QMessageBox.critical(self, "Map failed", str(exc))
             return
+
+        self.map_hint.setVisible(not tile_key)
 
         if self.map_view is None:
             self.map_view = QWebEngineView()

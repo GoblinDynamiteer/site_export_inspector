@@ -4,18 +4,34 @@ from __future__ import annotations
 
 import html
 import json
+from urllib.parse import quote
 
 from export_inspector import runkeeper
+
+TILE_URL = "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+TILE_KEY_PARAM = "key"
+
+
+def tile_url(key: str = "") -> str:
+    """Return the Leaflet tile URL template, with the CARTO API key when one is given."""
+    key = key.strip()
+    if not key:
+        return TILE_URL
+    return f"{TILE_URL}?{TILE_KEY_PARAM}={quote(key, safe='')}"
+
 
 def build_embedded_runkeeper_map_html(
     activity: runkeeper.Activity,
     points: list[dict[str, float | str | None]],
     timezone_name: str,
+    tile_key: str = "",
 ) -> str:
     """Return an HTML page that draws the activity's route with Leaflet on CARTO tiles.
 
-    This is the GUI's compact map-only page, deliberately separate from
-    `runkeeper.build_map_html()`. Raises ValueError when `points` is empty.
+    `tile_key` is the CARTO basemaps API key; without one CARTO serves
+    "API KEY REQUIRED" placeholder tiles. This is the GUI's compact map-only page,
+    deliberately separate from `runkeeper.build_map_html()`. Raises ValueError when
+    `points` is empty.
     """
     if not points:
         raise ValueError("This activity has no track points to render.")
@@ -94,7 +110,7 @@ def build_embedded_runkeeper_map_html(
       attributionControl: true
     }});
 
-    L.tileLayer("https://{{s}}.basemaps.cartocdn.com/light_all/{{z}}/{{x}}/{{y}}{{r}}.png", {{
+    L.tileLayer({json.dumps(tile_url(tile_key))}, {{
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
     }}).addTo(map);
