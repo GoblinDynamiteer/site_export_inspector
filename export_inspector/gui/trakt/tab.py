@@ -8,12 +8,24 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QMessageBox, QTabWidget, QVBoxLayout, QWidget
 
-from export_inspector.gui.sources import SourceBar, source_path, source_timezone
+from export_inspector.gui.sources import (
+    SourceBar,
+    merge_hours,
+    merges_repeats,
+    source_path,
+    source_timezone,
+)
 from export_inspector.gui.trakt.view import Row, TableView
 from export_inspector.trakt import details, formatting, search
 from export_inspector.trakt.loader import load_export
 from export_inspector.trakt.models import Export, ListEntry, Play
+from export_inspector.trakt.repeats import merge_repeats
 from export_inspector.trakt.titles import TitleSummary, summarize_titles
+
+
+def saved_merge_hours() -> int:
+    """Return the hours for ``merge_repeats``: 0 when hiding repeated plays is off."""
+    return merge_hours() if merges_repeats() else 0
 
 
 def sort_date(value: datetime | None) -> float:
@@ -25,7 +37,9 @@ class TraktTab(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        self.export: Export | None = None
+        self.loaded: Export | None = None  # as in the file
+        self.export: Export | None = None  # as shown, with repeated plays merged
+        self.merge_hours = saved_merge_hours()
         self.timezone = source_timezone("trakt")
 
         self.source_bar = SourceBar("trakt")
@@ -58,8 +72,10 @@ class TraktTab(QWidget):
         """Pick up changed source settings; a new path is used at the next Load."""
         self.source_bar.refresh()
         timezone = source_timezone("trakt")
-        if timezone != self.timezone:
+        hours = saved_merge_hours()
+        if (timezone, hours) != (self.timezone, self.merge_hours):
             self.timezone = timezone
+            self.merge_hours = hours
             self.show_export()
 
     def load_export(self) -> None:
@@ -71,7 +87,7 @@ class TraktTab(QWidget):
             )
             return
         try:
-            self.export = load_export(Path(input_path))
+            self.loaded = load_export(Path(input_path))
         except (Exception, SystemExit) as exc:
             QMessageBox.critical(self, "Load failed", str(exc))
             return
@@ -79,8 +95,9 @@ class TraktTab(QWidget):
 
     def show_export(self) -> None:
         """Fill the four views from the loaded export, if there is one."""
-        if self.export is None:
+        if self.loaded is None:
             return
+        self.export = merge_repeats(self.loaded, self.merge_hours)
         titles = summarize_titles(self.export)
         by_key = {title.item.key: title for title in titles}
         # Undated plays keep the order of the export below the dated ones.

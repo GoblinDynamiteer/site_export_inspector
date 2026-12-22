@@ -22,12 +22,16 @@ from export_inspector.gui.common import (
     dialog_start_path,
     settings_text,
 )
+from export_inspector.trakt.repeats import DEFAULT_MERGE_HOURS
 
 INDEX_OUTPUT_SETTING = "google_mail/index_output"
 INDEX_MAX_BODY_SETTING = "google_mail/index_max_body"
 CONVERT_MBOX_SETTING = "google_mail/convert_mbox_path"
 MAP_ZOOM_SETTING = "runkeeper/map_follows_text_size"
 INDEX_MAX_BODY_RANGE = (1000, 1_000_000)
+MERGE_REPEATS_SETTING = "trakt/merge_repeats"
+MERGE_HOURS_SETTING = "trakt/merge_hours"
+MERGE_HOURS_RANGE = (1, 48)
 
 
 @dataclass(frozen=True)
@@ -151,6 +155,21 @@ def save_source_timezone(key: str, name: str) -> None:
 def map_follows_text_size() -> bool:
     """Return whether the Runkeeper map zooms with the text size (the default)."""
     return bool(app_settings().value(MAP_ZOOM_SETTING, True, type=bool))
+
+
+def merges_repeats() -> bool:
+    """Return whether Trakt plays that were logged again soon after are hidden (the default)."""
+    return bool(app_settings().value(MERGE_REPEATS_SETTING, True, type=bool))
+
+
+def merge_hours() -> int:
+    """Return within how many hours a Trakt play counts as logged again, also while that is off."""
+    low, high = MERGE_HOURS_RANGE
+    try:
+        value = int(settings_text(MERGE_HOURS_SETTING, str(DEFAULT_MERGE_HOURS)))
+    except ValueError:
+        return DEFAULT_MERGE_HOURS
+    return max(low, min(high, value))
 
 
 def index_max_body() -> int:

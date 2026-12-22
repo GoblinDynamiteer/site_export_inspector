@@ -214,6 +214,10 @@ uv run trakt-export show ~/Downloads/trakt-export.zip "Example Show"
 
 Plays that Trakt has no date for are shown as `Unknown`.
 
+Trakt can log one viewing twice, such as a check-in and then as watched. The same
+movie or episode logged again within 3 hours counts as one play. Change that with
+`--merge-hours`, where `0` keeps every play, or on the Trakt settings page in the GUI.
+
 ## Messenger CLI
 
 Messenger input can be a single `message_*.json` file, a Facebook export ZIP, or

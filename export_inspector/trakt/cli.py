@@ -18,6 +18,7 @@ from export_inspector.trakt.formatting import (
 )
 from export_inspector.trakt.loader import load_export
 from export_inspector.trakt.models import Export
+from export_inspector.trakt.repeats import DEFAULT_MERGE_HOURS, merge_repeats
 from export_inspector.trakt.search import (
     find_titles,
     list_entry_search_blob,
@@ -44,6 +45,12 @@ def positive_int(value: str) -> int:
     if number < 1:
         raise argparse.ArgumentTypeError(f"Expected a number from 1, not '{value}'.")
     return number
+
+
+def hours_value(value: str) -> int:
+    if value == "0":
+        return 0
+    return positive_int(value)
 
 
 def rating_value(value: str) -> int:
@@ -78,6 +85,13 @@ def parse_args() -> argparse.Namespace:
         type=timezone_name,
         default=DEFAULT_TIMEZONE,
         help=f"Timezone for dates. Default: {DEFAULT_TIMEZONE}.",
+    )
+    common.add_argument(
+        "--merge-hours",
+        type=hours_value,
+        default=DEFAULT_MERGE_HOURS,
+        help="Count the same movie or episode logged again within this many hours as one play. "
+        f"0 keeps all. Default: {DEFAULT_MERGE_HOURS}.",
     )
     limit = argparse.ArgumentParser(add_help=False)
     limit.add_argument(
@@ -238,7 +252,8 @@ COMMANDS = {
 def main() -> None:
     """Entry point of the `trakt-export` script."""
     args = parse_args()
-    COMMANDS[args.command](load_export(args.input), args)
+    export = merge_repeats(load_export(args.input), args.merge_hours)
+    COMMANDS[args.command](export, args)
 
 
 if __name__ == "__main__":

@@ -130,6 +130,28 @@ class SourcePage(QWidget):
                 )
             )
 
+        self.merge_repeats: QCheckBox | None = None
+        if source.key == "trakt":
+            self.merge_repeats = QCheckBox("Hide plays that were logged again within")
+            self.merge_repeats.setChecked(sources.merges_repeats())
+            self.merge_hours = QSpinBox()
+            self.merge_hours.setRange(*sources.MERGE_HOURS_RANGE)
+            self.merge_hours.setSuffix(" h")
+            self.merge_hours.setValue(sources.merge_hours())
+            self.merge_hours.setEnabled(self.merge_repeats.isChecked())
+            self.merge_repeats.toggled.connect(self.merge_hours.setEnabled)
+            merge_row = QHBoxLayout()
+            merge_row.addWidget(self.merge_repeats)
+            merge_row.addWidget(self.merge_hours)
+            merge_row.addStretch(1)
+            form.addRow("Duplicates", merge_row)
+            form.addRow(
+                hint_label(
+                    "Trakt can log one viewing twice, such as a check-in and then as watched. "
+                    "The first one stays and counts as one play. Its details show the others."
+                )
+            )
+
         self.off_hint = hint_label(
             f"{source.title} is off, so its tab is hidden. These settings are kept."
         )
@@ -205,6 +227,9 @@ class SourcePage(QWidget):
         if self.map_tile_key is not None:
             save_map_tile_key(self.map_tile_key.text())
             app_settings().setValue(sources.MAP_ZOOM_SETTING, self.map_zoom.isChecked())
+        if self.merge_repeats is not None:
+            app_settings().setValue(sources.MERGE_REPEATS_SETTING, self.merge_repeats.isChecked())
+            app_settings().setValue(sources.MERGE_HOURS_SETTING, self.merge_hours.value())
 
 
 class FirstStartDialog(QDialog):

@@ -7,12 +7,12 @@ import json
 import subprocess
 import sys
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
-from export_inspector.trakt import details, formatting, loader, models, search, titles
+from export_inspector.trakt import details, formatting, loader, models, repeats, search, titles
 
 FIXTURE = Path(__file__).parent / "fixtures" / "trakt"
 ZONE = "Europe/Stockholm"
@@ -42,7 +42,7 @@ def run_cli(*args: str, module: str = "export_inspector.trakt") -> subprocess.Co
 
 
 @pytest.mark.parametrize(
-    "module", [models, loader, titles, formatting, search, details], ids=lambda m: m.__name__
+    "module", [models, loader, repeats, titles, formatting, search, details], ids=lambda m: m.__name__
 )
 def test_domain_modules_do_not_import_the_cli_or_qt(module) -> None:
     tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
@@ -126,6 +126,47 @@ def test_title_totals(export) -> None:
     assert (rated_only.plays, rated_only.rating) == ([], 4)
 
 
+def plays_at(*hours: float | None, item_id: int = 1) -> list[models.Play]:
+    """Return plays of one movie at these hours after a start time, newest first."""
+    item = models.Item("movie", "Example", 2020, item_id, item_id)
+    start = datetime(2026, 1, 1, 22, tzinfo=timezone.utc)
+    plays = [
+        models.Play(item_id * 100 + n, item, None if h is None else start + timedelta(hours=h), "watch")
+        for n, h in enumerate(hours)
+    ]
+    return sorted(plays, key=loader.play_sort_value, reverse=True)
+
+
+@pytest.mark.parametrize(
+    ("hours", "window", "kept"),
+    [
+        ((0, 0.5), 3, [0]),
+        ((0, 3), 3, [0]),
+        ((0, 3.1), 3, [1, 0]),
+        ((0, 2, 4), 3, [2, 0]),  # the third is too far from the first, so it's a new play
+        ((0, 0.5, 24, 24.5), 3, [2, 0]),
+        ((0, 0.5), 0, [1, 0]),
+        ((None, None, 0), 3, [2, 1, 0]),
+    ],
+)
+def test_merge_repeats(hours, window, kept) -> None:
+    merged = repeats.merge_repeats(models.Export(plays_at(*hours)), window)
+    assert [play.id - 100 for play in merged.plays] == kept
+    assert len(merged.plays) + sum(len(play.repeats) for play in merged.plays) == len(hours)
+
+
+def test_merge_repeats_keeps_other_items_apart_and_counts_one_play() -> None:
+    plays = plays_at(0, 0.5) + plays_at(0.2, item_id=2)
+    export = models.Export(sorted(plays, key=loader.play_sort_value, reverse=True))
+    merged = repeats.merge_repeats(export, 3)
+    assert [play.id for play in merged.plays] == [200, 100]
+    assert len(export.plays) == 3
+    assert [len(title.plays) for title in titles.summarize_titles(merged)] == [1, 1]
+    text = details.play_details_text(merged, merged.plays[1], "UTC")
+    assert "Also logged: 2026-01-01 22:30 (Marked as watched)" in text
+    assert "Times watched: 1" in text
+
+
 def test_date_filter_uses_known_dates_only(export) -> None:
     after = datetime(2026, 3, 1, tzinfo=timezone.utc)
     assert [i for i, _ in search.search_plays(export, "", ZONE, after=after)] == [1, 2]
@@ -157,6 +198,7 @@ def test_cli_commands(module, zip_path) -> None:
         (["titles", "--type", "show"], "Showing 2 of 2"),
         (["lists", "alice"], "watchlist #1  Unseen Sample (2024) [show]"),
         (["show", "3"], "Your rating: 8/10"),
+        (["search", "--merge-hours", "0"], "Showing 8 of 8"),
         (["show", "harbor"], "S01E01 Pilot  2026-03-02 00:30  (2 plays)"),
         (["show", "e"], "titles match. Use a longer name:"),
     ],
@@ -175,6 +217,7 @@ def test_cli_output(args, expected) -> None:
         (["show", "2019"], "No play or title found: 2019"),
         (["search", "--timezone", "Nowhere/Town"], "Unknown timezone"),
         (["search", "--after", "yesterday"], "Invalid date"),
+        (["search", "--merge-hours=-1"], "Expected a number from 1"),
         (["search", "--min-rating", "11"], "Ratings go from 1 to 10"),
     ],
 )
