@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont, QFontMetrics, QPalette
 from PySide6.QtWidgets import (
     QComboBox,
@@ -12,8 +12,9 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QListWidget,
+    QListWidgetItem,
+    QMessageBox,
     QSlider,
     QSpinBox,
     QStackedWidget,
@@ -34,24 +35,29 @@ from export_inspector.gui.appearance import (
     monospace_families,
     save_appearance,
 )
-from export_inspector.gui.common import map_tile_key, save_map_tile_key
+from export_inspector.gui.source_pages import SourcePage
+from export_inspector.gui.sources import SOURCES
 
-CARTO_KEY_URL = "https://carto.com/basemaps/apikey"
+PAGE_ROLE = Qt.UserRole + 1
 
 
 class SettingsDialog(QDialog):
     """Settings window: a category list on the left and one page per category.
 
-    Changes are previewed in the dialog and only saved and applied on Apply or OK.
+    Every export source has its own page, and a checkbox in the list that turns it on or
+    off. Changes are only saved and applied on Apply or OK. ``source_key`` opens the
+    dialog on that source's page.
     """
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    sources_changed = Signal()
+
+    def __init__(self, parent: QWidget | None = None, source_key: str | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Settings — Export Inspector")
 
         self.categories = QListWidget()
         self.pages = QStackedWidget()
-        self.categories.currentRowChanged.connect(self.pages.setCurrentIndex)
+        self.categories.currentItemChanged.connect(self.show_page)
 
         self.scale_slider = QSlider(Qt.Horizontal)
         self.scale_slider.setRange(TEXT_SCALE_MIN, TEXT_SCALE_MAX)
@@ -82,18 +88,17 @@ class SettingsDialog(QDialog):
         detail_form.addRow("Size", self.detail_size)
         self.add_page("Detail panes", detail_form)
 
-        self.map_tile_key = QLineEdit(map_tile_key())
-        self.map_tile_key.setPlaceholderText("Not set")
-        map_form = QFormLayout()
-        map_form.addRow("CARTO API key", self.map_tile_key)
-        map_hint = QLabel(
-            "Runkeeper's route map uses CARTO basemap tiles, which need a key. Request a free "
-            f'non-commercial key at <a href="{CARTO_KEY_URL}">{CARTO_KEY_URL}</a>. '
-            "Leave its website restrictions empty."
-        )
-        map_hint.setWordWrap(True)
-        map_hint.setOpenExternalLinks(True)
-        self.add_page("Map", map_form, map_hint)
+        self.add_heading("Sources")
+        self.source_pages: dict[str, SourcePage] = {}
+        for source in SOURCES:
+            page = SourcePage(source)
+            self.source_pages[source.key] = page
+            item = self.add_page(source.title, page)
+            item.setCheckState(Qt.Checked if page.enabled.isChecked() else Qt.Unchecked)
+            page.enabled_changed.connect(
+                lambda on, item=item: item.setCheckState(Qt.Checked if on else Qt.Unchecked)
+            )
+        self.categories.itemChanged.connect(self.source_item_changed)
 
         self.preview_text = QLabel("Example Pale Ale · Sample Brewery · 3.75")
         self.preview_mono = QLabel("2026-10-10 18:42  check-in #128")
@@ -108,8 +113,12 @@ class SettingsDialog(QDialog):
 
         right = QVBoxLayout()
         right.addWidget(self.pages)
-        right.addWidget(QLabel("Preview"))
-        right.addWidget(preview, 1)
+        self.preview_box = QWidget()
+        preview_box_layout = QVBoxLayout(self.preview_box)
+        preview_box_layout.setContentsMargins(0, 0, 0, 0)
+        preview_box_layout.addWidget(QLabel("Preview"))
+        preview_box_layout.addWidget(preview, 1)
+        right.addWidget(self.preview_box, 1)
         body = QHBoxLayout()
         body.addWidget(self.categories)
         body.addLayout(right, 1)
@@ -136,15 +145,44 @@ class SettingsDialog(QDialog):
         self.detail_family.currentIndexChanged.connect(self.update_preview)
         self.detail_size.valueChanged.connect(self.update_preview)
         self.update_preview()
-        self.categories.setCurrentRow(0)
-        self.categories.setFixedWidth(self.categories.sizeHintForColumn(0) + 32)
+        if source_key is None:
+            self.categories.setCurrentRow(0)
+        else:
+            self.show_source(source_key)
+        self.categories.setFixedWidth(self.categories.sizeHintForColumn(0) + 40)
         metrics = QFontMetrics(self.font())
         self.resize(
-            max(self.sizeHint().width(), metrics.horizontalAdvance("M") * 40),
+            max(self.sizeHint().width(), metrics.horizontalAdvance("M") * 70),
             max(self.sizeHint().height(), metrics.height() * 18),
         )
 
-    def add_page(self, title: str, *contents) -> None:
+    def add_heading(self, title: str) -> None:
+        item = QListWidgetItem(title)
+        item.setFlags(Qt.NoItemFlags)
+        self.categories.addItem(item)
+
+    def show_page(self, item: QListWidgetItem | None) -> None:
+        """Show the page of a list item; the text preview only fits the text pages."""
+        if item is None or item.data(PAGE_ROLE) is None:
+            return
+        index = item.data(PAGE_ROLE)
+        self.pages.setCurrentIndex(index)
+        self.preview_box.setVisible(index < self.pages.count() - len(self.source_pages))
+
+    def show_source(self, key: str) -> None:
+        """Select the page of the source ``key``."""
+        page = self.pages.indexOf(self.source_pages[key].parentWidget())
+        for row in range(self.categories.count()):
+            if self.categories.item(row).data(PAGE_ROLE) == page:
+                self.categories.setCurrentRow(row)
+
+    def source_item_changed(self, item: QListWidgetItem) -> None:
+        """Copy a list checkbox to its page, and show that page."""
+        page = self.pages.widget(item.data(PAGE_ROLE)).findChild(SourcePage)
+        page.enabled.setChecked(item.checkState() == Qt.Checked)
+        self.categories.setCurrentItem(item)
+
+    def add_page(self, title: str, *contents) -> QListWidgetItem:
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(12, 0, 0, 0)
@@ -159,8 +197,10 @@ class SettingsDialog(QDialog):
             else:
                 layout.addLayout(item)
         layout.addStretch(1)
-        self.categories.addItem(title)
-        self.pages.addWidget(page)
+        item = QListWidgetItem(title)
+        item.setData(PAGE_ROLE, self.pages.addWidget(page))
+        self.categories.addItem(item)
+        return item
 
     def set_controls(self, appearance: AppearanceSettings) -> None:
         self.scale_slider.setValue(appearance.text_scale)
@@ -183,16 +223,27 @@ class SettingsDialog(QDialog):
         self.preview_mono.setFont(detail_font(appearance))
 
     def restore_defaults(self) -> None:
-        """Reset the text settings; the map tile key is kept."""
+        """Reset the text settings; the source settings are kept."""
         self.set_controls(AppearanceSettings())
 
-    def apply(self) -> None:
+    def apply(self) -> bool:
+        """Save and apply everything. Returns False, saving nothing, if a timezone is unknown."""
+        for key, page in self.source_pages.items():
+            name = page.invalid_timezone()
+            if name:
+                self.show_source(key)
+                QMessageBox.warning(self, "Unknown timezone", f"Unknown timezone: {name}")
+                return False
         appearance = self.pending()
         save_appearance(appearance)
-        save_map_tile_key(self.map_tile_key.text())
+        for page in self.source_pages.values():
+            page.save()
+        # Before apply_appearance, so that it also reaches tabs created just now.
+        self.sources_changed.emit()
         apply_appearance(appearance)
         self.update_preview()
+        return True
 
     def accept(self) -> None:
-        self.apply()
-        super().accept()
+        if self.apply():
+            super().accept()

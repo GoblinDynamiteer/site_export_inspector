@@ -9,37 +9,35 @@ from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
-    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QMessageBox,
     QPlainTextEdit,
-    QPushButton,
-    QSpinBox,
     QTableView,
     QVBoxLayout,
     QWidget,
 )
 
-from export_inspector.gmail import formatting, mbox, search, sqlite_index
+from export_inspector.gmail import formatting, mbox, search
 from export_inspector.gmail import records as gmail_records
 from export_inspector.gmail.records import GmailRecord
 from export_inspector.gui.appearance import use_detail_font
-from export_inspector.gui.common import (
-    DEFAULT_TIMEZONE,
-    dialog_start_path,
-    line_edit,
-    remember_text,
-    settings_text,
-)
+from export_inspector.gui.common import line_edit
 from export_inspector.gui.mail.convert_mbox import ConvertMboxWidget
 from export_inspector.gui.mail.models import (
     GMAIL_RECORD_ROLE,
     GMAIL_SEARCH_ROLE,
     GMAIL_SORT_ROLE,
     GmailFilterProxy,
+)
+from export_inspector.gui.sources import (
+    SourceBar,
+    index_max_body,
+    index_output_start,
+    source_path,
+    source_timezone,
 )
 
 
@@ -52,19 +50,12 @@ class GoogleMailTab(QWidget):
         self.selected_record: GmailRecord | None = None
         self.convert_widget: ConvertMboxWidget | None = None
 
-        self.path_edit = line_edit("Mailbox .mbox or SQLite index")
-        self.path_edit.setText(settings_text("google_mail/input_path"))
-        browse_input = QPushButton("Browse")
-        browse_input.clicked.connect(self.pick_input)
-        load_button = QPushButton("Load")
-        load_button.clicked.connect(self.load_mail)
-        self.timezone_edit = line_edit(text=DEFAULT_TIMEZONE)
+        self.source_bar = SourceBar("google_mail")
+        self.source_bar.load_requested.connect(self.load_mail)
+        self.timezone = source_timezone("google_mail")
         self.filter_edit = line_edit("Filter mail")
         self.filter_edit.textChanged.connect(self.apply_filter)
         self.status_label = QLabel("0/0")
-        self.index_max_body = QSpinBox()
-        self.index_max_body.setRange(1000, 1_000_000)
-        self.index_max_body.setValue(sqlite_index.DEFAULT_MAX_BODY_CHARS)
 
         self.model = QStandardItemModel(0, 3, self)
         self.model.setHorizontalHeaderLabels(["Datetime", "Sender", "Title"])
@@ -91,17 +82,7 @@ class GoogleMailTab(QWidget):
         root.setContentsMargins(18, 18, 18, 18)
         root.setSpacing(14)
 
-        source_box = QGroupBox("Source")
-        source_layout = QGridLayout(source_box)
-        source_layout.addWidget(QLabel("Path"), 0, 0)
-        source_layout.addWidget(self.path_edit, 0, 1, 1, 2)
-        source_layout.addWidget(browse_input, 0, 3)
-        source_layout.addWidget(load_button, 0, 4)
-        source_layout.addWidget(QLabel("Timezone"), 1, 0)
-        source_layout.addWidget(self.timezone_edit, 1, 1)
-        source_layout.addWidget(QLabel("Max body chars in SQLite"), 1, 2)
-        source_layout.addWidget(self.index_max_body, 1, 3)
-        root.addWidget(source_box)
+        root.addWidget(self.source_bar)
 
         filter_box = QGroupBox("Filter")
         filter_layout = QHBoxLayout(filter_box)
@@ -119,23 +100,16 @@ class GoogleMailTab(QWidget):
         detail_layout.addWidget(self.detail_text)
         root.addWidget(detail_box, 1)
 
-    def pick_input(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Select mailbox or index",
-            dialog_start_path("google_mail/input_path"),
-            "Mailbox files (*.mbox *.sqlite *.db *.sqlite3);;All files (*)",
-        )
-        if path:
-            self.path_edit.setText(path)
-            remember_text("google_mail/input_path", path)
+    def refresh_source(self) -> None:
+        """Pick up changed source settings; the path and timezone are used at the next Load."""
+        self.source_bar.refresh()
 
     def load_mail(self) -> None:
-        """Load the records from the path field, warning in a dialog if loading fails."""
-        input_path = self.path_edit.text().strip()
+        """Load the records from the path in the source settings, warning in a dialog if loading fails."""
+        input_path = source_path("google_mail")
         if not input_path:
             QMessageBox.warning(
-                self, "Missing input", "Select an .mbox or .sqlite file first."
+                self, "Missing input", "Set an .mbox or .sqlite file in Source settings… first."
             )
             return
 
@@ -144,18 +118,17 @@ class GoogleMailTab(QWidget):
             QMessageBox.warning(self, "Missing input", f"File not found: {path}")
             return
 
+        timezone = source_timezone("google_mail")
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            records = gmail_records.load_records(
-                path, self.timezone_edit.text().strip() or DEFAULT_TIMEZONE
-            )
+            records = gmail_records.load_records(path, timezone)
         except (Exception, SystemExit) as exc:
             QMessageBox.critical(self, "Load failed", str(exc))
             return
         finally:
             QApplication.restoreOverrideCursor()
 
-        remember_text("google_mail/input_path", str(path))
+        self.timezone = timezone
         self.records = records
         self.populate_table()
         self.apply_filter()
@@ -198,7 +171,7 @@ class GoogleMailTab(QWidget):
         output_path, _ = QFileDialog.getSaveFileName(
             self,
             "Save SQLite index",
-            dialog_start_path("google_mail/index_output", "gmail_index.sqlite"),
+            index_output_start(),
             "SQLite (*.sqlite);;All files (*)",
         )
         if not output_path:
@@ -221,7 +194,7 @@ class GoogleMailTab(QWidget):
         convert_widget.start_conversion(
             mbox_path,
             index_path,
-            self.index_max_body.value(),
+            index_max_body(),
             overwrite,
         )
 
@@ -284,7 +257,7 @@ class GoogleMailTab(QWidget):
             text = formatting.format_full_message(
                 headers,
                 body_text,
-                self.timezone_edit.text().strip() or DEFAULT_TIMEZONE,
+                self.timezone,
             )
         except SystemExit as exc:
             text = gmail_records.record_fallback_text(record, str(exc))

@@ -8,15 +8,12 @@ from PySide6.QtCore import QModelIndex, QSortFilterProxyModel, Qt, QUrl
 from PySide6.QtGui import QPixmap, QStandardItem, QStandardItemModel
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import (
-    QFileDialog,
-    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QMessageBox,
     QPlainTextEdit,
-    QPushButton,
     QTableView,
     QTabWidget,
     QVBoxLayout,
@@ -26,12 +23,8 @@ from PySide6.QtWidgets import (
 from export_inspector import untappd
 from export_inspector.untappd import aggregates, details
 from export_inspector.gui.appearance import use_detail_font
-from export_inspector.gui.common import (
-    dialog_start_path,
-    line_edit,
-    remember_text,
-    settings_text,
-)
+from export_inspector.gui.common import line_edit
+from export_inspector.gui.sources import SourceBar, source_path
 from export_inspector.gui.untappd.models import (
     UNTAPPD_BEER_ROLE,
     UNTAPPD_ENTRY_ROLE,
@@ -59,13 +52,8 @@ class UntappdTab(QWidget):
         self.photo_cache: dict[str, QPixmap] = {}
         self.pending_photo_urls: set[str] = set()
 
-        self.path_edit = line_edit("Untappd export JSON")
-        self.path_edit.setText(settings_text("untappd/input_path"))
-        browse_input = QPushButton("Browse")
-        browse_input.clicked.connect(self.pick_input)
-        load_button = QPushButton("Load")
-        load_button.clicked.connect(self.load_export)
-
+        self.source_bar = SourceBar("untappd")
+        self.source_bar.load_requested.connect(self.load_export)
         self.filter_edit = line_edit("Filter check-ins")
         self.filter_edit.textChanged.connect(self.apply_filter)
         self.status_label = QLabel("0/0")
@@ -187,13 +175,7 @@ class UntappdTab(QWidget):
         root.setContentsMargins(18, 18, 18, 18)
         root.setSpacing(14)
 
-        source_box = QGroupBox("Source")
-        source_layout = QGridLayout(source_box)
-        source_layout.addWidget(QLabel("Path"), 0, 0)
-        source_layout.addWidget(self.path_edit, 0, 1, 1, 2)
-        source_layout.addWidget(browse_input, 0, 3)
-        source_layout.addWidget(load_button, 0, 4)
-        root.addWidget(source_box)
+        root.addWidget(self.source_bar)
 
         views = QTabWidget()
         views.addTab(self.build_checkins_page(), "Check-ins")
@@ -294,23 +276,16 @@ class UntappdTab(QWidget):
         layout.addWidget(detail_box, 1)
         return page
 
-    def pick_input(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Select Untappd JSON",
-            dialog_start_path("untappd/input_path"),
-            "JSON Files (*.json)",
-        )
-        if path:
-            self.path_edit.setText(path)
-            remember_text("untappd/input_path", path)
+    def refresh_source(self) -> None:
+        """Pick up changed source settings; a new path is used at the next Load."""
+        self.source_bar.refresh()
 
     def load_export(self) -> None:
-        """Load the export from the path field, warning in a dialog if loading fails."""
-        input_path = self.path_edit.text().strip()
+        """Load the export set in the source settings, warning in a dialog if loading fails."""
+        input_path = source_path("untappd")
         if not input_path:
             QMessageBox.warning(
-                self, "Missing input", "Select an Untappd export JSON file first."
+                self, "Missing input", "Set an Untappd export JSON file in Source settings… first."
             )
             return
 
@@ -320,7 +295,6 @@ class UntappdTab(QWidget):
             QMessageBox.critical(self, "Load failed", str(exc))
             return
 
-        remember_text("untappd/input_path", input_path)
         self.had = aggregates.HadCounts.from_entries(self.entries)
         self.populate_table()
         self.populate_beer_table()

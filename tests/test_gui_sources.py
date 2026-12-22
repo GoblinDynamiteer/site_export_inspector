@@ -1,0 +1,188 @@
+"""Tests for turning export sources on and off, their settings and the first start screen."""
+
+from __future__ import annotations
+
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QMessageBox
+
+from export_inspector.gui import app as gui_app
+from export_inspector.gui import common, sources
+from export_inspector.gui.main_window import MainWindow
+from export_inspector.gui.settings_dialog import SettingsDialog
+from export_inspector.gui.source_pages import FirstStartDialog
+from tests.gui_snapshot import FIXTURES
+
+
+def titles(window) -> list[str]:
+    return [window.tabs.tabText(i) for i in range(window.tabs.count())]
+
+
+@pytest.fixture
+def window(qt_app, message_boxes):
+    main_window = MainWindow()
+    yield main_window
+    main_window.close()
+    main_window.deleteLater()
+
+
+def test_sources_are_on_by_default_and_remembered(qt_app) -> None:
+    assert all(sources.is_enabled(source.key) for source in sources.SOURCES)
+    sources.save_enabled_sources(["untappd"])
+    assert [s.key for s in sources.SOURCES if sources.is_enabled(s.key)] == ["untappd"]
+
+
+def test_disabled_source_has_no_tab_and_is_not_created(qt_app) -> None:
+    sources.save_enabled("runkeeper", False)
+    window = MainWindow()
+    assert titles(window) == ["Messenger", "Google Mail", "Untappd"]
+    assert "runkeeper" not in window.source_tabs
+
+
+def test_toggling_keeps_order_loaded_data_and_current_tab(window) -> None:
+    sources.save_source_path("untappd", str(FIXTURES / "untappd" / "checkins_multi.json"))
+    untappd_tab = window.source_tabs["untappd"]
+    untappd_tab.load_export()
+    status = untappd_tab.status_label.text()
+    window.tabs.setCurrentWidget(window.source_tabs["runkeeper"])
+
+    sources.save_enabled("untappd", False)
+    sources.save_enabled("google_mail", False)
+    window.refresh_sources()
+    assert titles(window) == ["Messenger", "Runkeeper"]
+    assert window.tabs.currentWidget() is window.source_tabs["runkeeper"]
+    assert not window.tools_menu.menuAction().isVisible()
+
+    sources.save_enabled_sources(source.key for source in sources.SOURCES)
+    window.refresh_sources()
+    assert titles(window) == ["Messenger", "Google Mail", "Untappd", "Runkeeper"]
+    assert window.source_tabs["untappd"] is untappd_tab
+    assert untappd_tab.status_label.text() == status != "0/0"
+    assert window.tools_menu.menuAction().isVisible()
+
+
+def test_all_sources_off_shows_the_empty_page(window) -> None:
+    sources.save_enabled_sources([])
+    window.refresh_sources()
+    assert window.stack.currentIndex() == 1
+    sources.save_enabled("messenger", True)
+    window.refresh_sources()
+    assert window.stack.currentIndex() == 0
+
+
+def test_settings_dialog_saves_source_settings(window) -> None:
+    dialog = SettingsDialog(window, "google_mail")
+    dialog.sources_changed.connect(window.refresh_sources)
+    page = dialog.source_pages["google_mail"]
+    assert dialog.categories.currentItem().text() == "Google Mail"
+    assert dialog.preview_box.isHidden()
+
+    page.path.setText("/data/mail.sqlite")
+    page.timezone.setCurrentText("UTC")
+    page.index_file.setText("/data/index.sqlite")
+    page.index_max_body.setValue(5000)
+    assert sources.source_path("google_mail") == ""
+
+    dialog.apply()
+    assert sources.source_path("google_mail") == "/data/mail.sqlite"
+    assert sources.source_timezone("google_mail") == "UTC"
+    assert sources.source_timezone("runkeeper") == common.DEFAULT_TIMEZONE
+    assert common.settings_text("google_mail/index_output") == "/data/index.sqlite"
+    assert sources.index_max_body() == 5000
+    bar = window.source_tabs["google_mail"].source_bar
+    assert bar.label.text() == "/data/mail.sqlite · UTC"
+
+    page.path.setText("")
+    dialog.apply()
+    assert sources.source_path("google_mail") == ""
+
+
+def test_list_checkbox_and_page_checkbox_follow_each_other(window) -> None:
+    dialog = SettingsDialog(window)
+    dialog.sources_changed.connect(window.refresh_sources)
+    item = next(
+        dialog.categories.item(i)
+        for i in range(dialog.categories.count())
+        if dialog.categories.item(i).text() == "Untappd"
+    )
+    page = dialog.source_pages["untappd"]
+
+    item.setCheckState(Qt.Unchecked)
+    assert not page.enabled.isChecked()
+    assert not page.fields.isEnabled()
+    assert dialog.categories.currentItem() is item
+    page.enabled.setChecked(True)
+    assert item.checkState() == Qt.Checked
+
+    page.enabled.setChecked(False)
+    assert "Untappd" in titles(window)
+    dialog.apply()
+    assert titles(window) == ["Messenger", "Google Mail", "Runkeeper"]
+
+
+def test_unknown_timezone_is_refused(window, monkeypatch) -> None:
+    warnings: list[str] = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda _p, _t, text: warnings.append(text))
+    dialog = SettingsDialog(window)
+    dialog.source_pages["messenger"].path.setText("/data/messenger")
+    dialog.source_pages["runkeeper"].timezone.setCurrentText("Mars/Base")
+    assert dialog.apply() is False
+    assert warnings == ["Unknown timezone: Mars/Base"]
+    assert dialog.categories.currentItem().text() == "Runkeeper"
+    assert sources.source_path("messenger") == ""
+
+
+def test_unusable_saved_timezone_falls_back(qt_app) -> None:
+    sources.save_source_timezone("messenger", "Mars/Base")
+    assert sources.source_timezone("messenger") == common.DEFAULT_TIMEZONE
+
+
+def test_timezone_change_updates_loaded_messages(window) -> None:
+    sources.save_source_path("messenger", str(FIXTURES / "messenger"))
+    messenger = window.source_tabs["messenger"]
+    messenger.load_chat()
+    before = messenger.viewer.toPlainText()
+    sources.save_source_timezone("messenger", "Asia/Tokyo")
+    window.refresh_sources()
+    assert before and messenger.viewer.toPlainText() != before
+
+
+def test_threads_load_from_the_loaded_path_after_the_setting_changes(window) -> None:
+    sources.save_source_path("messenger", str(FIXTURES / "messenger"))
+    messenger = window.source_tabs["messenger"]
+    messenger.load_chat()
+    sources.save_source_path("messenger", "/data/elsewhere")
+    window.refresh_sources()
+    messenger.select_thread(0)
+    assert messenger.messages
+
+
+def test_index_dialog_proposes_the_saved_file(qt_app, tmp_path) -> None:
+    assert sources.index_output_start() == "gmail_index.sqlite"
+    common.remember_text(sources.INDEX_OUTPUT_SETTING, str(tmp_path / "mail.sqlite"))
+    assert sources.index_output_start() == str(tmp_path / "mail.sqlite")
+
+
+def test_first_start_saves_the_choice(qt_app) -> None:
+    dialog = FirstStartDialog()
+    assert not dialog.continue_button.isEnabled()
+    dialog.checkboxes["runkeeper"].setChecked(True)
+    assert dialog.continue_button.isEnabled()
+    assert sources.is_new_user()
+    dialog.accept()
+    assert not sources.is_new_user()
+    window = MainWindow()
+    assert titles(window) == ["Runkeeper"]
+
+
+@pytest.mark.parametrize(("saved", "asked"), [({}, 1), ({"untappd/input_path": "/data/x.json"}, 0)])
+def test_only_new_users_get_the_first_start_screen(qt_app, monkeypatch, saved, asked) -> None:
+    for key, value in saved.items():
+        common.remember_text(key, value)
+    shown: list[int] = []
+    monkeypatch.setattr(gui_app, "QApplication", lambda _argv: qt_app)
+    monkeypatch.setattr(qt_app, "exec", lambda: 0, raising=False)
+    monkeypatch.setattr(FirstStartDialog, "exec", lambda _self: shown.append(1))
+    with pytest.raises(SystemExit):
+        gui_app.main()
+    assert len(shown) == asked
