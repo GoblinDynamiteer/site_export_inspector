@@ -59,9 +59,11 @@ def test_dialog_start_path(qt_app, tmp_path) -> None:
     common.remember_text("saved/gone", str(tmp_path / "gone" / "deeper" / "x.json"))
     assert common.dialog_start_path("saved/gone", "fallback") == "fallback"
 
-    # Current behaviour, pinned for the move: a bare file name fallback resolves to its
-    # parent directory ".", not to the file name itself.
-    assert common.dialog_start_path("missing/key", "gmail_index.sqlite") == "."
+    # A save dialog proposes the fallback file name when nothing is saved yet.
+    assert (
+        common.dialog_start_path("missing/key", "gmail_index.sqlite")
+        == "gmail_index.sqlite"
+    )
 
 
 def test_date_controls_toggle_and_format(qt_app) -> None:
