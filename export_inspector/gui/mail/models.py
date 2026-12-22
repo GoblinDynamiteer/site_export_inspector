@@ -19,8 +19,9 @@ class GmailFilterProxy(QSortFilterProxyModel):
 
     def set_query(self, query: str) -> None:
         """Keep only rows whose search blob contains every whitespace-separated term."""
+        self.beginFilterChange()
         self.query_terms = query.lower().split()
-        self.invalidateFilter()
+        self.endFilterChange(QSortFilterProxyModel.Direction.Rows)
 
     def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:
         if not self.query_terms:
