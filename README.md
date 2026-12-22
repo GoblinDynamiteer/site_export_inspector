@@ -233,8 +233,9 @@ with `Source settings…` in the tab. Press `Load` in the tab to read the export
 
 The Google Mail tab can load
 Gmail `.mbox` files or generated SQLite indexes, filter messages live, show a
-message table with details below, and convert an `.mbox` to SQLite from
-`Tools > Gmail > Convert mbox` after asking where to save it. The Untappd tab can load a JSON export, filter check-ins,
+message table with details below, and convert an `.mbox` to SQLite with
+`Convert mbox…` on its settings page, after asking where to save it. The Untappd
+tab can load a JSON export, filter check-ins,
 inspect details, preview photos, and browse aggregate views for beers,
 breweries, and venues.
 

@@ -99,6 +99,8 @@ class SettingsDialog(QDialog):
                 lambda on, item=item: item.setCheckState(Qt.Checked if on else Qt.Unchecked)
             )
         self.categories.itemChanged.connect(self.source_item_changed)
+        self.convert_mbox = False
+        self.source_pages["google_mail"].convert_requested.connect(self.accept_and_convert)
 
         self.preview_text = QLabel("Example Pale Ale · Sample Brewery · 3.75")
         self.preview_mono = QLabel("2026-10-10 18:42  check-in #128")
@@ -243,6 +245,15 @@ class SettingsDialog(QDialog):
         apply_appearance(appearance)
         self.update_preview()
         return True
+
+    def accept_and_convert(self) -> None:
+        """Save and close like OK, and set ``convert_mbox`` so the caller opens the converter.
+
+        The converter can't open on top: this dialog is modal, and its path field would
+        overwrite the path of the new index.
+        """
+        self.accept()
+        self.convert_mbox = self.result() == QDialog.Accepted
 
     def accept(self) -> None:
         if self.apply():
