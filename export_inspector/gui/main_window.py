@@ -1,4 +1,4 @@
-"""The main window: one tab per export source, plus the File and About menus and shortcuts."""
+"""The main window: one tab per export source, plus the File menu and shortcuts."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QLabel,
     QMainWindow,
-    QMessageBox,
     QPushButton,
     QStackedWidget,
     QTabWidget,
@@ -44,7 +43,7 @@ TAB_CLASSES = {
 
 class MainWindow(QMainWindow):
     """Top-level window with one tab per export source that is turned on,
-    the File (Settings, Quit) and About menus, and the Ctrl++ / Ctrl+- / Ctrl+0 text
+    the File menu (Settings, Quit), and the Ctrl++ / Ctrl+- / Ctrl+0 text
     scale shortcuts."""
 
     def __init__(self) -> None:
@@ -71,10 +70,6 @@ class MainWindow(QMainWindow):
         quit_action.setShortcut("Ctrl+Q")
         quit_action.triggered.connect(QApplication.quit)
         file_menu.addAction(quit_action)
-
-        about = QAction("About", self)
-        about.triggered.connect(self.show_about)
-        self.menuBar().addAction(about)
 
         for shortcuts, delta in (
             ([QKeySequence(QKeySequence.ZoomIn), QKeySequence("Ctrl+=")], TEXT_SCALE_STEP),
@@ -141,10 +136,3 @@ class MainWindow(QMainWindow):
         appearance = replace(appearance, text_scale=scale)
         save_appearance(appearance)
         apply_appearance(appearance)
-
-    def show_about(self) -> None:
-        QMessageBox.information(
-            self,
-            "About Export Inspector",
-            "Unified desktop wrapper around the Messenger, Google Mail, Untappd, and Runkeeper export tools.",
-        )
