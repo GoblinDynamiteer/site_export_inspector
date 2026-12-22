@@ -13,6 +13,7 @@ import json
 import shutil
 import sys
 import zipfile
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QElapsedTimer
@@ -216,6 +217,11 @@ def test_runkeeper_tab_loads_activities_and_map(window, make_snapshot, monkeypat
             super().__init__()
             self.html = ""
             self.base_url = None
+            self.zoom = 1.0
+            self.loadFinished = SimpleNamespace(connect=lambda _slot: None)
+
+        def setZoomFactor(self, zoom: float) -> None:
+            self.zoom = zoom
 
         def setHtml(self, html: str, base_url=None) -> None:
             self.html = html
@@ -253,6 +259,25 @@ def test_runkeeper_tab_loads_activities_and_map(window, make_snapshot, monkeypat
         in view.html
     )
     assert runkeeper_tab.map_hint.isHidden()
+
+    window.step_text_scale(20)
+    assert view.zoom == 1.2
+    assert view.minimumHeight() == 384
+    common.app_settings().setValue(sources.MAP_ZOOM_SETTING, False)
+    window.refresh_look()
+    assert view.zoom == 1.0
+
+    nord = next(theme for theme in window.themes.themes() if theme.name == "Nord")
+    window.themes.choose(nord)
+    try:
+        assert "/dark_all/" in view.html
+        window.themes.choose(None)
+        assert "/light_all/" in view.html
+        runkeeper_tab.clear_map()
+        window.themes.choose(nord)
+        assert "leaflet" not in view.html
+    finally:
+        window.themes.choose(None)
 
 
 @pytest.mark.parametrize(

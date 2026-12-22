@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from export_inspector.gui import sources
 from export_inspector.gui.common import (
+    app_settings,
     dialog_start_path,
     line_edit,
     map_tile_key,
@@ -117,6 +118,9 @@ class SourcePage(QWidget):
         self.map_tile_key: QLineEdit | None = None
         if source.key == "runkeeper":
             self.map_tile_key = line_edit("Not set", map_tile_key())
+            self.map_zoom = QCheckBox("Zoom the map with the text size")
+            self.map_zoom.setChecked(sources.map_follows_text_size())
+            form.addRow("Map", self.map_zoom)
             form.addRow("CARTO API key", self.map_tile_key)
             form.addRow(
                 hint_label(
@@ -174,6 +178,12 @@ class SourcePage(QWidget):
         if path:
             self.index_file.setText(path)
 
+    def clear_paths(self) -> None:
+        """Empty the path fields. Nothing is saved yet."""
+        self.path.clear()
+        if self.index_file is not None:
+            self.index_file.clear()
+
     def invalid_timezone(self) -> str:
         """Return the chosen timezone name if it can't be used, else ""."""
         name = self.timezone.currentText().strip() if self.timezone else ""
@@ -194,6 +204,7 @@ class SourcePage(QWidget):
             )
         if self.map_tile_key is not None:
             save_map_tile_key(self.map_tile_key.text())
+            app_settings().setValue(sources.MAP_ZOOM_SETTING, self.map_zoom.isChecked())
 
 
 class FirstStartDialog(QDialog):

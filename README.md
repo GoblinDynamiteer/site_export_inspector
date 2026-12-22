@@ -13,6 +13,8 @@ personal data out of this repository.
 - Python 3.12 or newer.
 - [`uv`](https://docs.astral.sh/uv/) is recommended for running the tools from a
   checkout.
+- [jutils](https://github.com/GoblinDynamiteer/jutils) is needed for the GUI's themes. It is
+  installed from GitHub; the `jutils` on PyPI is another project.
 - PySide6 is needed for the desktop GUI. The CLI tools are otherwise mostly
   standard-library Python.
 
@@ -230,6 +232,10 @@ The GUI has one tab per export type. On the first start it asks which exports
 you have; turn them on or off later in `File > Settings`. Each source has its own
 settings page there with its path, timezone and other options, also reachable
 with `Source settings…` in the tab. Press `Load` in the tab to read the export.
+
+`File > Theme…` opens the theme picker from
+[jutils](https://github.com/GoblinDynamiteer/jutils), with light and dark themes and
+your own. The Runkeeper map follows the theme and the text size.
 
 The Google Mail tab can load
 Gmail `.mbox` files or generated SQLite indexes, filter messages live, show a

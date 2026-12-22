@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMessageBox,
+    QPushButton,
     QSlider,
     QSpinBox,
     QStackedWidget,
@@ -35,8 +36,9 @@ from export_inspector.gui.appearance import (
     monospace_families,
     save_appearance,
 )
+from export_inspector.gui.common import app_settings
 from export_inspector.gui.source_pages import SourcePage
-from export_inspector.gui.sources import SOURCES
+from export_inspector.gui.sources import CONVERT_MBOX_SETTING, SOURCES
 
 PAGE_ROLE = Qt.UserRole + 1
 
@@ -87,6 +89,24 @@ class SettingsDialog(QDialog):
         detail_form.addRow("Family", self.detail_family)
         detail_form.addRow("Size", self.detail_size)
         self.add_page("Detail panes", detail_form)
+
+        self.preview_page_count = self.pages.count()
+
+        forget_button = QPushButton("Forget saved paths")
+        forget_button.clicked.connect(self.forget_paths)
+        forget_row = QHBoxLayout()
+        forget_row.addWidget(forget_button)
+        forget_row.addStretch(1)
+        self.forget_hint = QLabel("The paths are forgotten when you press Apply or OK.")
+        self.forget_hint.setWordWrap(True)
+        self.forget_hint.hide()
+        self.forget_requested = False
+        paths_hint = QLabel(
+            "The app remembers the path of every source, and the files used by Convert mbox. "
+            "Your export files are not touched."
+        )
+        paths_hint.setWordWrap(True)
+        self.add_page("Paths", paths_hint, forget_row, self.forget_hint)
 
         self.add_heading("Sources")
         self.source_pages: dict[str, SourcePage] = {}
@@ -158,6 +178,11 @@ class SettingsDialog(QDialog):
             max(self.sizeHint().height(), metrics.height() * 18),
         )
 
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        # The rows got their places before the theme's stylesheet, which makes them higher.
+        self.categories.doItemsLayout()
+
     def add_heading(self, title: str) -> None:
         item = QListWidgetItem(title)
         item.setFlags(Qt.NoItemFlags)
@@ -169,7 +194,7 @@ class SettingsDialog(QDialog):
             return
         index = item.data(PAGE_ROLE)
         self.pages.setCurrentIndex(index)
-        self.preview_box.setVisible(index < self.pages.count() - len(self.source_pages))
+        self.preview_box.setVisible(index < self.preview_page_count)
 
     def show_source(self, key: str) -> None:
         """Select the page of the source ``key``."""
@@ -240,11 +265,22 @@ class SettingsDialog(QDialog):
         save_appearance(appearance)
         for page in self.source_pages.values():
             page.save()
+        if self.forget_requested:
+            app_settings().remove(CONVERT_MBOX_SETTING)
+            self.forget_requested = False
+            self.forget_hint.hide()
         # Before apply_appearance, so that it also reaches tabs created just now.
         self.sources_changed.emit()
         apply_appearance(appearance)
         self.update_preview()
         return True
+
+    def forget_paths(self) -> None:
+        """Empty every path field; Apply or OK saves that, Cancel keeps the paths."""
+        for page in self.source_pages.values():
+            page.clear_paths()
+        self.forget_requested = True
+        self.forget_hint.show()
 
     def accept_and_convert(self) -> None:
         """Save and close like OK, and set ``convert_mbox`` so the caller opens the converter.

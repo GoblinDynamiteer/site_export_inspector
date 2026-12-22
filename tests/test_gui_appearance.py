@@ -102,6 +102,7 @@ def test_settings_dialog_apply_saves_and_applies(app) -> None:
     assert [dialog.categories.item(i).text() for i in range(dialog.categories.count())] == [
         "Appearance",
         "Detail panes",
+        "Paths",
         "Sources",
         "Messenger",
         "Google Mail",

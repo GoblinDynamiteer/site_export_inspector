@@ -25,6 +25,8 @@ from export_inspector.gui.common import (
 
 INDEX_OUTPUT_SETTING = "google_mail/index_output"
 INDEX_MAX_BODY_SETTING = "google_mail/index_max_body"
+CONVERT_MBOX_SETTING = "google_mail/convert_mbox_path"
+MAP_ZOOM_SETTING = "runkeeper/map_follows_text_size"
 INDEX_MAX_BODY_RANGE = (1000, 1_000_000)
 
 
@@ -135,6 +137,11 @@ def source_timezone(key: str) -> str:
 def save_source_timezone(key: str, name: str) -> None:
     """Save the timezone of a source; a blank name goes back to the default."""
     save_or_clear(f"{key}/timezone", name)
+
+
+def map_follows_text_size() -> bool:
+    """Return whether the Runkeeper map zooms with the text size (the default)."""
+    return bool(app_settings().value(MAP_ZOOM_SETTING, True, type=bool))
 
 
 def index_max_body() -> int:
