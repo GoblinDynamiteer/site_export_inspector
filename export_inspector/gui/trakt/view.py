@@ -1,0 +1,134 @@
+"""A page with a filter, a sortable table and the details of the selected row."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from PySide6.QtCore import QModelIndex, QSortFilterProxyModel, Qt
+from PySide6.QtGui import QStandardItem, QStandardItemModel
+from PySide6.QtWidgets import (
+    QGroupBox,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QPlainTextEdit,
+    QTableView,
+    QVBoxLayout,
+    QWidget,
+)
+
+from export_inspector.gui.appearance import use_detail_font
+from export_inspector.gui.common import line_edit
+from export_inspector.trakt.search import matches_query
+
+SORT_ROLE = int(Qt.ItemDataRole.UserRole) + 1
+
+
+@dataclass(frozen=True)
+class Row:
+    """A table row: ``(text, sort value)`` per column, the text to filter on, and its details."""
+
+    cells: list[tuple[str, object]]
+    search_blob: str
+    details: Callable[[], str]
+
+
+class RowFilterProxy(QSortFilterProxyModel):
+    """Filters on every word of the query and sorts on SORT_ROLE."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.rows: list[Row] = []
+        self.query = ""
+        self.setSortRole(SORT_ROLE)
+
+    def set_query(self, query: str) -> None:
+        """Keep only the rows whose search text holds every word of ``query``."""
+        self.beginFilterChange()
+        self.query = query
+        self.endFilterChange(QSortFilterProxyModel.Direction.Rows)
+
+    def filterAcceptsRow(self, source_row: int, _source_parent: QModelIndex) -> bool:
+        return matches_query(self.rows[source_row].search_blob, self.query)
+
+
+class TableView(QWidget):
+    """One view of the tab, such as the history or the shows."""
+
+    def __init__(
+        self, name: str, headers: list[str], stretch_column: int, sort_column: int, descending: bool
+    ) -> None:
+        super().__init__()
+        self.name = name
+        self.model = QStandardItemModel(0, len(headers), self)
+        self.model.setHorizontalHeaderLabels(headers)
+        self.proxy = RowFilterProxy(self)
+        self.proxy.setSourceModel(self.model)
+
+        self.filter_edit = line_edit(f"Filter {name.lower()}")
+        self.filter_edit.textChanged.connect(self.apply_filter)
+        self.status_label = QLabel("0/0")
+
+        self.table = QTableView()
+        self.table.setModel(self.proxy)
+        self.table.setSortingEnabled(True)
+        self.table.sortByColumn(
+            sort_column, Qt.DescendingOrder if descending else Qt.AscendingOrder
+        )
+        self.table.setSelectionBehavior(QTableView.SelectRows)
+        self.table.setSelectionMode(QTableView.SingleSelection)
+        self.table.setAlternatingRowColors(True)
+        self.table.verticalHeader().setVisible(False)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(stretch_column, QHeaderView.Stretch)
+        self.table.selectionModel().currentRowChanged.connect(self.show_details)
+
+        self.detail_text = QPlainTextEdit()
+        self.detail_text.setReadOnly(True)
+        use_detail_font(self.detail_text)
+
+        filter_box = QGroupBox("Filter")
+        filter_layout = QHBoxLayout(filter_box)
+        filter_layout.addWidget(self.filter_edit)
+        filter_layout.addWidget(self.status_label)
+        table_box = QGroupBox(name)
+        QVBoxLayout(table_box).addWidget(self.table)
+        detail_box = QGroupBox("Details")
+        QVBoxLayout(detail_box).addWidget(self.detail_text)
+        layout = QVBoxLayout(self)
+        layout.addWidget(filter_box)
+        layout.addWidget(table_box, 2)
+        layout.addWidget(detail_box, 1)
+
+    def set_rows(self, rows: list[Row]) -> None:
+        """Replace the rows, keeping the filter and the sort order, and select the first."""
+        self.model.removeRows(0, self.model.rowCount())
+        self.proxy.rows = rows
+        for row in rows:
+            items = []
+            for text, sort_value in row.cells:
+                item = QStandardItem(text)
+                item.setEditable(False)
+                item.setData(sort_value, SORT_ROLE)
+                items.append(item)
+            self.model.appendRow(items)
+        self.update_status()
+        if self.proxy.rowCount():
+            self.table.selectRow(0)
+        else:
+            self.detail_text.setPlainText(f"No {self.name.lower()} found.")
+
+    def apply_filter(self) -> None:
+        self.proxy.set_query(self.filter_edit.text())
+        self.update_status()
+
+    def update_status(self) -> None:
+        self.status_label.setText(f"{self.proxy.rowCount()}/{len(self.proxy.rows)}")
+
+    def show_details(self, current: QModelIndex, _previous: QModelIndex) -> None:
+        if not current.isValid():
+            self.detail_text.clear()
+            return
+        row = self.proxy.rows[self.proxy.mapToSource(current).row()]
+        self.detail_text.setPlainText(row.details())

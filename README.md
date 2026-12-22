@@ -3,8 +3,8 @@
 Local desktop and command-line tools for inspecting personal data exports.
 
 The project started as a Facebook/Messenger export inspector and now also
-includes tools for Gmail/Google Takeout mbox files, Untappd history exports, and
-Runkeeper activity exports. It is designed for local use: point it at exports
+includes tools for Gmail/Google Takeout mbox files, Untappd history exports,
+Runkeeper activity exports, and Trakt exports. It is designed for local use: point it at exports
 you already downloaded, inspect/search them on your machine, and keep the raw
 personal data out of this repository.
 
@@ -44,6 +44,7 @@ After installation, the console scripts are:
 | `google-mail` | Inspect, search, show, and index Gmail mbox exports. |
 | `untappd-export` | Inspect, search, and show Untappd JSON check-ins. |
 | `runkeeper-export` | Inspect, search, show, and map Runkeeper activity exports. |
+| `trakt-export` | Inspect, search, and show Trakt history, ratings, and lists. |
 | `export-inspector` | Launch the desktop GUI. |
 
 The examples below use `uv run <script> ...` so they work directly from a
@@ -178,6 +179,41 @@ uv run runkeeper-export map ~/Downloads/runkeeper-exports/ 42 --serve
 uv run runkeeper-export map ~/Downloads/runkeeper-exports/ 42 --open
 ```
 
+## Trakt CLI
+
+Trakt input can be the export ZIP or a folder with its extracted JSON files. The
+tools read the watched history, ratings, and lists. The account settings in the
+export are never opened.
+
+Show totals and the most watched shows:
+
+```bash
+uv run trakt-export info ~/Downloads/trakt-export.zip
+```
+
+Search the watched history, newest first:
+
+```bash
+uv run trakt-export search ~/Downloads/trakt-export.zip "pilot" --type episode
+uv run trakt-export search ~/Downloads/trakt-export.zip --after 2026-01-01 --min-rating 8
+```
+
+List movies and shows, or the watchlist, favorites, and other lists:
+
+```bash
+uv run trakt-export titles ~/Downloads/trakt-export.zip --type show --sort plays
+uv run trakt-export lists ~/Downloads/trakt-export.zip
+```
+
+Show one play by its number in the search results, or a movie or show by title:
+
+```bash
+uv run trakt-export show ~/Downloads/trakt-export.zip 42
+uv run trakt-export show ~/Downloads/trakt-export.zip "Example Show"
+```
+
+Plays that Trakt has no date for are shown as `Unknown`.
+
 ## Messenger CLI
 
 Messenger input can be a single `message_*.json` file, a Facebook export ZIP, or
@@ -243,7 +279,8 @@ message table with details below, and convert an `.mbox` to SQLite with
 `Convert mbox…` on its settings page, after asking where to save it. The Untappd
 tab can load a JSON export, filter check-ins,
 inspect details, preview photos, and browse aggregate views for beers,
-breweries, and venues.
+breweries, and venues. The Trakt tab shows the watched history, movies, shows
+with their watched episodes, and lists.
 
 ### Untappd Check-ins
 
@@ -266,6 +303,7 @@ generated indexes out of git, especially:
 - Gmail `.mbox` files and generated SQLite indexes.
 - Untappd JSON exports.
 - Runkeeper ZIPs, GPX files, photos, and generated map files.
+- Trakt ZIPs and extracted JSON files. They also hold account settings.
 
 The tools are intended to run locally against files you provide. Do not commit
 private exports or command output containing personal data.
@@ -288,5 +326,6 @@ For command-specific options:
 uv run untappd-export --help
 uv run google-mail --help
 uv run runkeeper-export --help
+uv run trakt-export --help
 uv run messenger-chat --help
 ```
