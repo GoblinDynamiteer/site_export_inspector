@@ -1,0 +1,29 @@
+[
+ {
+  "rated_at": "2026-03-02T20:31:00.000Z",
+  "rating": 10,
+  "type": "episode",
+  "episode": {
+   "season": 1,
+   "number": 2,
+   "title": "Low Tide",
+   "ids": {
+    "trakt": 1002,
+    "imdb": null,
+    "tmdb": 1002,
+    "tvdb": null
+   }
+  },
+  "show": {
+   "title": "Sample Harbor",
+   "year": 2019,
+   "ids": {
+    "trakt": 101,
+    "slug": "sample-harbor",
+    "imdb": "tt00000101",
+    "tmdb": 101
+   },
+   "aired_episodes": 6
+  }
+ }
+]

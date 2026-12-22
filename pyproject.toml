@@ -20,6 +20,7 @@ messenger-chat = "export_inspector.messenger.cli:main"
 google-mail = "export_inspector.gmail.cli:main"
 untappd-export = "export_inspector.untappd.cli:main"
 runkeeper-export = "export_inspector.runkeeper.cli:main"
+trakt-export = "export_inspector.trakt.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["export_inspector*"]

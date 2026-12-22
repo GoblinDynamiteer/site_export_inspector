@@ -1,0 +1,18 @@
+[
+ {
+  "rated_at": "2026-03-02T20:30:00.000Z",
+  "rating": 9,
+  "type": "show",
+  "show": {
+   "title": "Sample Harbor",
+   "year": 2019,
+   "ids": {
+    "trakt": 101,
+    "slug": "sample-harbor",
+    "imdb": "tt00000101",
+    "tmdb": 101
+   },
+   "aired_episodes": 6
+  }
+ }
+]

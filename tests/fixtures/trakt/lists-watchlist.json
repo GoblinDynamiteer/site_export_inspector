@@ -1,0 +1,39 @@
+[
+ {
+  "type": "movie",
+  "rank": 2,
+  "id": 2,
+  "listed_at": "2026-01-05T09:00:00.000Z",
+  "notes": null,
+  "my_rating": null,
+  "movie": {
+   "title": "Upcoming Example",
+   "year": 2027,
+   "ids": {
+    "trakt": 14,
+    "slug": "upcoming-example",
+    "imdb": "tt0000014",
+    "tmdb": 14
+   }
+  }
+ },
+ {
+  "type": "show",
+  "rank": 1,
+  "id": 1,
+  "listed_at": "2026-01-04T09:00:00.000Z",
+  "notes": "Recommended by Alice Example",
+  "my_rating": null,
+  "show": {
+   "title": "Unseen Sample",
+   "year": 2024,
+   "ids": {
+    "trakt": 103,
+    "slug": "unseen-sample",
+    "imdb": "tt00000103",
+    "tmdb": 103
+   },
+   "aired_episodes": 10
+  }
+ }
+]

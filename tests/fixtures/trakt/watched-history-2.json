@@ -1,0 +1,124 @@
+[
+ {
+  "id": 6,
+  "watched_at": "1970-01-01T00:00:00.000Z",
+  "action": "watch",
+  "type": "movie",
+  "movie": {
+   "title": "Example Heist",
+   "year": 2015,
+   "ids": {
+    "trakt": 11,
+    "slug": "example-heist",
+    "imdb": "tt0000011",
+    "tmdb": 11
+   }
+  }
+ },
+ {
+  "id": 5,
+  "watched_at": "1970-01-01T00:00:00.000Z",
+  "action": "watch",
+  "type": "episode",
+  "episode": {
+   "season": 1,
+   "number": 1,
+   "title": "Pilot",
+   "ids": {
+    "trakt": 1001,
+    "imdb": null,
+    "tmdb": 1001,
+    "tvdb": null
+   }
+  },
+  "show": {
+   "title": "Sample Harbor",
+   "year": 2019,
+   "ids": {
+    "trakt": 101,
+    "slug": "sample-harbor",
+    "imdb": "tt00000101",
+    "tmdb": 101
+   },
+   "aired_episodes": 6
+  }
+ },
+ {
+  "id": 4,
+  "watched_at": "1970-01-01T00:00:00.000Z",
+  "action": "watch",
+  "type": "episode",
+  "episode": {
+   "season": 0,
+   "number": 1,
+   "title": "Behind the Scenes",
+   "ids": {
+    "trakt": 1000,
+    "imdb": null,
+    "tmdb": 1000,
+    "tvdb": null
+   }
+  },
+  "show": {
+   "title": "Sample Harbor",
+   "year": 2019,
+   "ids": {
+    "trakt": 101,
+    "slug": "sample-harbor",
+    "imdb": "tt00000101",
+    "tmdb": 101
+   },
+   "aired_episodes": 6
+  }
+ },
+ {
+  "id": 3,
+  "watched_at": "1970-01-01T00:00:00.000Z",
+  "action": "watch",
+  "type": "episode",
+  "episode": {
+   "season": 2,
+   "number": 1,
+   "title": "Static",
+   "ids": {
+    "trakt": 1101,
+    "imdb": null,
+    "tmdb": 1101,
+    "tvdb": null
+   }
+  },
+  "show": {
+   "title": "Test Signals",
+   "year": 2021,
+   "ids": {
+    "trakt": 102,
+    "slug": "test-signals",
+    "imdb": "tt00000102",
+    "tmdb": 102
+   },
+   "aired_episodes": null
+  }
+ },
+ {
+  "id": 2,
+  "watched_at": "1970-01-01T00:00:00.000Z",
+  "action": "watch",
+  "type": "movie",
+  "movie": {
+   "title": "The Placeholder",
+   "year": 2020,
+   "ids": {
+    "trakt": 12,
+    "slug": "the-placeholder",
+    "imdb": "tt0000012",
+    "tmdb": 12
+   }
+  }
+ },
+ {
+  "id": 1,
+  "type": "episode",
+  "watched_at": "1970-01-01T00:00:00.000Z",
+  "action": "watch"
+ }
+]
