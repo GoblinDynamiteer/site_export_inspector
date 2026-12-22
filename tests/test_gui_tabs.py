@@ -24,7 +24,7 @@ from export_inspector.gui import common, sources
 from export_inspector.gui.main_window import MainWindow
 from tests.gui_snapshot import FIXTURES, Snapshot, each_row_detail
 
-TAB_TITLES = ["Messenger", "Google Mail", "Untappd", "Runkeeper"]
+TAB_TITLES = ["Messenger", "Google Mail", "Untappd", "Runkeeper", "Trakt"]
 
 SECOND_GPX = """<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="export-inspector-test" xmlns="http://www.topografix.com/GPX/1/1">
@@ -280,6 +280,33 @@ def test_runkeeper_tab_loads_activities_and_map(window, make_snapshot, monkeypat
         window.themes.choose(None)
 
 
+def test_trakt_tab_loads_all_views(window, make_snapshot) -> None:
+    trakt_tab = tab(window, "Trakt")
+    snapshot = make_snapshot("trakt")
+
+    sources.save_source_path("trakt", str(FIXTURES / "trakt"))
+    trakt_tab.load_export()
+    views = (trakt_tab.history, trakt_tab.movies, trakt_tab.shows, trakt_tab.lists)
+    for view in views:
+        snapshot.add(f"{view.name} status", view.status_label.text())
+        snapshot.add_table(f"{view.name} table", view.table)
+        for row, text in enumerate(each_row_detail(view.table, view.detail_text)):
+            snapshot.add(f"{view.name} detail {row}", text)
+    for view in views:
+        view.filter_edit.setText("example")
+        snapshot.add(f"{view.name} filtered 'example' status", view.status_label.text())
+        snapshot.add_table(f"{view.name} filtered 'example'", view.table)
+    snapshot.assert_matches()
+
+    # A new timezone changes the loaded dates and keeps the filter.
+    trakt_tab.history.filter_edit.setText("pilot")
+    sources.save_source_timezone("trakt", "UTC")
+    window.refresh_sources()
+    assert trakt_tab.history.status_label.text() == "2/8"
+    assert trakt_tab.history.proxy.index(0, 0).data() == "2026-03-01 23:30"
+    assert "Watched: 2026-03-01 23:30" in trakt_tab.history.detail_text.toPlainText()
+
+
 @pytest.mark.parametrize(
     ("key", "title", "load"),
     [
@@ -287,6 +314,7 @@ def test_runkeeper_tab_loads_activities_and_map(window, make_snapshot, monkeypat
         ("google_mail", "Google Mail", "load_mail"),
         ("untappd", "Untappd", "load_export"),
         ("runkeeper", "Runkeeper", "load_export"),
+        ("trakt", "Trakt", "load_export"),
     ],
 )
 def test_loading_a_missing_path_shows_an_error(window, monkeypatch, tmp_path, key, title, load) -> None:

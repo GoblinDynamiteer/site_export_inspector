@@ -80,6 +80,15 @@ SOURCES = (
         "ZIP Files (*.zip)",
         "Browse Folder…",
     ),
+    Source(
+        "trakt",
+        "Trakt",
+        "Watched movies and shows, as ZIP",
+        "Trakt ZIP export or its extracted folder",
+        "Browse ZIP…",
+        "ZIP Files (*.zip)",
+        "Browse Folder…",
+    ),
 )
 
 

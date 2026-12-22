@@ -34,6 +34,7 @@ from export_inspector.gui.messenger.tab import MessengerTab
 from export_inspector.gui.runkeeper.tab import RunkeeperTab
 from export_inspector.gui.settings_dialog import SettingsDialog
 from export_inspector.gui.sources import SOURCES, is_enabled
+from export_inspector.gui.trakt.tab import TraktTab
 from export_inspector.gui.untappd.tab import UntappdTab
 
 TAB_CLASSES = {
@@ -41,6 +42,7 @@ TAB_CLASSES = {
     "google_mail": GoogleMailTab,
     "untappd": UntappdTab,
     "runkeeper": RunkeeperTab,
+    "trakt": TraktTab,
 }
 
 

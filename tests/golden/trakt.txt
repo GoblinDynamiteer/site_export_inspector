@@ -1,0 +1,251 @@
+== History status
+8/8
+
+== History table
+Watched | Type | Title | Episode | Rating
+2026-03-02 20:30 | Episode | Sample Harbor (2019) | S01E02 Low Tide | 10
+2026-03-02 00:30 | Episode | Sample Harbor (2019) | S01E01 Pilot | -
+2026-02-14 19:00 | Movie | Example Heist (2015) |  | 8
+Unknown | Movie | Example Heist (2015) |  | 8
+Unknown | Episode | Sample Harbor (2019) | S01E01 Pilot | -
+Unknown | Episode | Sample Harbor (2019) | S00E01 Behind the Scenes | -
+Unknown | Episode | Test Signals (2021) | S02E01 Static | -
+Unknown | Movie | The Placeholder (2020) |  | -
+
+== History detail 0
+Title: Sample Harbor (2019)
+Type: Episode
+Episode: S01E02 Low Tide
+Watched: 2026-03-02 20:30
+Added as: Scrobbled by a player
+Times watched: 1
+Your rating: 10/10 (2026-03-02 21:31)
+Your show rating: 9/10 (2026-03-02 21:30)
+
+== History detail 1
+Title: Sample Harbor (2019)
+Type: Episode
+Episode: S01E01 Pilot
+Watched: 2026-03-02 00:30
+Added as: Check-in
+Times watched: 2
+Your rating: -
+Your show rating: 9/10 (2026-03-02 21:30)
+
+== History detail 2
+Title: Example Heist (2015)
+Type: Movie
+Watched: 2026-02-14 19:00
+Added as: Marked as watched
+Times watched: 2
+Your rating: 8/10 (2026-02-14 21:00)
+IMDb: https://www.imdb.com/title/tt0000011/
+
+== History detail 3
+Title: Example Heist (2015)
+Type: Movie
+Watched: Unknown
+Added as: Marked as watched
+Times watched: 2
+Your rating: 8/10 (2026-02-14 21:00)
+IMDb: https://www.imdb.com/title/tt0000011/
+
+== History detail 4
+Title: Sample Harbor (2019)
+Type: Episode
+Episode: S01E01 Pilot
+Watched: Unknown
+Added as: Marked as watched
+Times watched: 2
+Your rating: -
+Your show rating: 9/10 (2026-03-02 21:30)
+
+== History detail 5
+Title: Sample Harbor (2019)
+Type: Episode
+Episode: S00E01 Behind the Scenes
+Watched: Unknown
+Added as: Marked as watched
+Times watched: 1
+Your rating: -
+Your show rating: 9/10 (2026-03-02 21:30)
+
+== History detail 6
+Title: Test Signals (2021)
+Type: Episode
+Episode: S02E01 Static
+Watched: Unknown
+Added as: Marked as watched
+Times watched: 1
+Your rating: -
+Your show rating: -
+
+== History detail 7
+Title: The Placeholder (2020)
+Type: Movie
+Watched: Unknown
+Added as: Marked as watched
+Times watched: 1
+Your rating: -
+IMDb: https://www.imdb.com/title/tt0000012/
+
+== Movies status
+3/3
+
+== Movies table
+Title | Year | Plays | Last watched | Rating
+Example Heist | 2015 | 2 | 2026-02-14 19:00 | 8
+Quiet Fixture | 2022 | 0 | - | 4
+The Placeholder | 2020 | 1 | - | -
+
+== Movies detail 0
+Title: Example Heist (2015)
+Type: Movie
+Plays: 2
+First watched: 2026-02-14 19:00
+Last watched: 2026-02-14 19:00
+Your rating: 8/10 (2026-02-14 21:00)
+Plays without a date: 1
+On lists: favorites
+IMDb: https://www.imdb.com/title/tt0000011/
+
+Watched:
+  2026-02-14 19:00
+  Unknown
+
+== Movies detail 1
+Title: Quiet Fixture (2022)
+Type: Movie
+Plays: 0
+First watched: -
+Last watched: -
+Your rating: 4/10 (2025-12-01 11:00)
+IMDb: https://www.imdb.com/title/tt0000013/
+
+== Movies detail 2
+Title: The Placeholder (2020)
+Type: Movie
+Plays: 1
+First watched: -
+Last watched: -
+Your rating: -
+Plays without a date: 1
+IMDb: https://www.imdb.com/title/tt0000012/
+
+== Shows status
+2/2
+
+== Shows table
+Title | Year | Episodes | Plays | First watched | Last watched | Rating
+Sample Harbor | 2019 | 2/6 | 4 | 2026-03-02 00:30 | 2026-03-02 20:30 | 9
+Test Signals | 2021 | 1/? | 1 | - | - | -
+
+== Shows detail 0
+Title: Sample Harbor (2019)
+Type: Show
+Episodes watched: 2/6
+Plays: 4
+First watched: 2026-03-02 00:30
+Last watched: 2026-03-02 20:30
+Your rating: 9/10 (2026-03-02 21:30)
+Plays without a date: 2
+IMDb: https://www.imdb.com/title/tt00000101/
+
+Specials
+  S00E01 Behind the Scenes  Unknown
+
+Season 1
+  S01E01 Pilot  2026-03-02 00:30  (2 plays)
+  S01E02 Low Tide  2026-03-02 20:30  10/10
+
+== Shows detail 1
+Title: Test Signals (2021)
+Type: Show
+Episodes watched: 1/?
+Plays: 1
+First watched: -
+Last watched: -
+Your rating: -
+Plays without a date: 1
+
+Season 2
+  S02E01 Static  Unknown
+
+== Lists status
+3/3
+
+== Lists table
+List | Rank | Title | Type | Added
+favorites | 1 | Example Heist (2015) | Movie | 2026-02-15 10:00
+watchlist | 1 | Unseen Sample (2024) | Show | 2026-01-04 10:00
+watchlist | 2 | Upcoming Example (2027) | Movie | 2026-01-05 10:00
+
+== Lists detail 0
+List: favorites
+Rank: 1
+Added: 2026-02-15 10:00
+
+Title: Example Heist (2015)
+Type: Movie
+Plays: 2
+First watched: 2026-02-14 19:00
+Last watched: 2026-02-14 19:00
+Your rating: 8/10 (2026-02-14 21:00)
+Plays without a date: 1
+On lists: favorites
+IMDb: https://www.imdb.com/title/tt0000011/
+
+Watched:
+  2026-02-14 19:00
+  Unknown
+
+== Lists detail 1
+List: watchlist
+Rank: 1
+Added: 2026-01-04 10:00
+Notes: Recommended by Alice Example
+
+Title: Unseen Sample (2024)
+Type: Show
+Not watched
+IMDb: https://www.imdb.com/title/tt00000103/
+
+== Lists detail 2
+List: watchlist
+Rank: 2
+Added: 2026-01-05 10:00
+
+Title: Upcoming Example (2027)
+Type: Movie
+Not watched
+IMDb: https://www.imdb.com/title/tt0000014/
+
+== History filtered 'example' status
+2/8
+
+== History filtered 'example'
+Watched | Type | Title | Episode | Rating
+2026-02-14 19:00 | Movie | Example Heist (2015) |  | 8
+Unknown | Movie | Example Heist (2015) |  | 8
+
+== Movies filtered 'example' status
+1/3
+
+== Movies filtered 'example'
+Title | Year | Plays | Last watched | Rating
+Example Heist | 2015 | 2 | 2026-02-14 19:00 | 8
+
+== Shows filtered 'example' status
+0/2
+
+== Shows filtered 'example'
+Title | Year | Episodes | Plays | First watched | Last watched | Rating
+
+== Lists filtered 'example' status
+3/3
+
+== Lists filtered 'example'
+List | Rank | Title | Type | Added
+favorites | 1 | Example Heist (2015) | Movie | 2026-02-15 10:00
+watchlist | 1 | Unseen Sample (2024) | Show | 2026-01-04 10:00
+watchlist | 2 | Upcoming Example (2027) | Movie | 2026-01-05 10:00

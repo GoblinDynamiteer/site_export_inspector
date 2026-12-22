@@ -108,6 +108,7 @@ def test_settings_dialog_apply_saves_and_applies(app) -> None:
         "Google Mail",
         "Untappd",
         "Runkeeper",
+        "Trakt",
     ]
 
     dialog.scale_slider.setValue(130)
