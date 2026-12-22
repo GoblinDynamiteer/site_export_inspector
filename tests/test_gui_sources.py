@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QMessageBox
 
 from export_inspector.gui import app as gui_app
@@ -232,6 +232,7 @@ def test_forgetting_paths_waits_for_apply(window) -> None:
 def test_theme_is_remembered_and_keeps_the_text_size(window, qt_app) -> None:
     window.show()
     window.step_text_scale(50)
+    qt_app.processEvents()
     size = qt_app.font().pointSizeF()
     theme = window.themes.themes()[0]
     window.themes.choose(theme)
@@ -250,12 +251,29 @@ def test_theme_is_remembered_and_keeps_the_text_size(window, qt_app) -> None:
         window.themes.choose(None)
 
 
-def test_theme_button_closes_settings_and_opens_the_picker(window, monkeypatch) -> None:
-    opened: list[int] = []
-    monkeypatch.setattr(window.themes, "open_picker", lambda: opened.append(1))
-    monkeypatch.setattr(SettingsDialog, "exec", lambda dialog: dialog.reject())
-    window.show_settings()
-    assert not opened
-    monkeypatch.setattr(SettingsDialog, "exec", lambda dialog: dialog.theme_button.click())
-    window.show_settings()
-    assert opened == [1]
+def test_theme_picker_opens_on_top_of_the_modal_settings(window, qt_app, monkeypatch) -> None:
+    theme = window.themes.themes()[0]
+    seen: list[str] = []
+
+    def use_dialog(dialog) -> int:
+        dialog.setModal(True)
+        dialog.show()
+        seen.append(dialog.theme_name.text())
+        dialog.theme_button.click()
+        picker = next(w for w in qt_app.topLevelWidgets() if w.isVisible() and w.parentWidget() is dialog)
+        assert qt_app.activeModalWidget() is dialog
+        picker.close()
+        window.themes.choose(theme)
+        seen.append(dialog.theme_name.text())
+        dialog.reject()
+        return 0
+
+    monkeypatch.setattr(SettingsDialog, "exec", use_dialog)
+    try:
+        window.show_settings()
+        window.themes.choose(None)
+        qt_app.sendPostedEvents(None, QEvent.DeferredDelete)
+        window.show_settings()
+    finally:
+        window.themes.choose(None)
+    assert seen == ["System", theme.name] * 2

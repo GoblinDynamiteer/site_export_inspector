@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from jutils.theme import ThemeController
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont, QFontMetrics, QPalette
 from PySide6.QtWidgets import (
@@ -48,7 +49,8 @@ class SettingsDialog(QDialog):
 
     Every export source has its own page, and a checkbox in the list that turns it on or
     off. Changes are only saved and applied on Apply or OK. ``source_key`` opens the
-    dialog on that source's page.
+    dialog on that source's page. Themes are chosen in the picker of ``themes``, which
+    applies and saves them at once.
     """
 
     sources_changed = Signal()
@@ -57,7 +59,7 @@ class SettingsDialog(QDialog):
         self,
         parent: QWidget | None = None,
         source_key: str | None = None,
-        theme_name: str = "System",
+        themes: ThemeController | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Settings — Export Inspector")
@@ -75,12 +77,16 @@ class SettingsDialog(QDialog):
         scale_row.addWidget(self.scale_slider, 1)
         scale_row.addWidget(self.scale_value)
         appearance_form = QFormLayout()
-        self.choose_theme = False
+        self.themes = themes
+        self.theme_name = QLabel()
         self.theme_button = QPushButton("Choose theme…")
-        self.theme_button.setToolTip("Saves the settings, closes this window and opens the themes.")
-        self.theme_button.clicked.connect(self.accept_and_choose_theme)
+        self.theme_button.clicked.connect(lambda: self.themes.open_picker(parent=self))
+        self.theme_button.setEnabled(themes is not None)
+        if themes is not None:
+            themes.theme_changed.connect(self.show_theme_name)
+        self.show_theme_name()
         theme_row = QHBoxLayout()
-        theme_row.addWidget(QLabel(theme_name))
+        theme_row.addWidget(self.theme_name)
         theme_row.addWidget(self.theme_button)
         theme_row.addStretch(1)
         appearance_form.addRow("Theme", theme_row)
@@ -296,13 +302,10 @@ class SettingsDialog(QDialog):
         self.forget_requested = True
         self.forget_hint.show()
 
-    def accept_and_choose_theme(self) -> None:
-        """Save and close like OK, and set ``choose_theme`` so the caller opens the picker.
-
-        The picker belongs to the main window, which this modal dialog blocks.
-        """
-        self.accept()
-        self.choose_theme = self.result() == QDialog.Accepted
+    def show_theme_name(self) -> None:
+        """Show the name of the theme in use, also after a choice in the picker."""
+        theme = self.themes.current if self.themes is not None else None
+        self.theme_name.setText(theme.name if theme else "System")
 
     def accept_and_convert(self) -> None:
         """Save and close like OK, and set ``convert_mbox`` so the caller opens the converter.
