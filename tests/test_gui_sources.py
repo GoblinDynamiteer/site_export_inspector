@@ -51,14 +51,12 @@ def test_toggling_keeps_order_loaded_data_and_current_tab(window) -> None:
     window.refresh_sources()
     assert titles(window) == ["Messenger", "Runkeeper"]
     assert window.tabs.currentWidget() is window.source_tabs["runkeeper"]
-    assert not window.tools_menu.menuAction().isVisible()
 
     sources.save_enabled_sources(source.key for source in sources.SOURCES)
     window.refresh_sources()
     assert titles(window) == ["Messenger", "Google Mail", "Untappd", "Runkeeper"]
     assert window.source_tabs["untappd"] is untappd_tab
     assert untappd_tab.status_label.text() == status != "0/0"
-    assert window.tools_menu.menuAction().isVisible()
 
 
 def test_all_sources_off_shows_the_empty_page(window) -> None:
@@ -186,3 +184,30 @@ def test_only_new_users_get_the_first_start_screen(qt_app, monkeypatch, saved, a
     with pytest.raises(SystemExit):
         gui_app.main()
     assert len(shown) == asked
+
+
+def test_convert_button_saves_closes_and_opens_the_converter(window, monkeypatch) -> None:
+    def click_convert(dialog) -> int:
+        page = dialog.source_pages["google_mail"]
+        page.path.setText("/data/mail.mbox")
+        page.convert_button.click()
+        return dialog.result()
+
+    monkeypatch.setattr(SettingsDialog, "exec", click_convert)
+    window.show_settings("google_mail")
+    assert sources.source_path("google_mail") == "/data/mail.mbox"
+    converter = window.source_tabs["google_mail"].convert_widget
+    assert converter.isVisible()
+    assert converter.path_edit.text() == "/data/mail.mbox"
+
+
+def test_convert_button_stays_open_on_an_unknown_timezone(window, monkeypatch) -> None:
+    monkeypatch.setattr(QMessageBox, "warning", lambda *_args: None)
+    dialog = SettingsDialog(window, "google_mail")
+    page = dialog.source_pages["google_mail"]
+    page.timezone.setCurrentText("Mars/Base")
+    page.convert_button.click()
+    assert dialog.result() != SettingsDialog.Accepted
+    page.timezone.setCurrentText("UTC")
+    dialog.accept()
+    assert not dialog.convert_mbox

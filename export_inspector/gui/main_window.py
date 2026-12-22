@@ -1,4 +1,4 @@
-"""The main window: one tab per export source, plus the File/Tools menus and shortcuts."""
+"""The main window: one tab per export source, plus the File and About menus and shortcuts."""
 
 from __future__ import annotations
 
@@ -43,8 +43,9 @@ TAB_CLASSES = {
 
 
 class MainWindow(QMainWindow):
-    """Top-level window with one tab per export source that is turned on, the File (Settings, Quit), Tools (Gmail → Convert mbox) and About menus, and the
-    Ctrl++ / Ctrl+- / Ctrl+0 text scale shortcuts."""
+    """Top-level window with one tab per export source that is turned on,
+    the File (Settings, Quit) and About menus, and the Ctrl++ / Ctrl+- / Ctrl+0 text
+    scale shortcuts."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -70,14 +71,6 @@ class MainWindow(QMainWindow):
         quit_action.setShortcut("Ctrl+Q")
         quit_action.triggered.connect(QApplication.quit)
         file_menu.addAction(quit_action)
-
-        self.tools_menu = self.menuBar().addMenu("Tools")
-        gmail_menu = self.tools_menu.addMenu("Gmail")
-        convert_mbox_action = QAction("Convert mbox", self)
-        convert_mbox_action.triggered.connect(
-            lambda: self.source_tabs["google_mail"].open_convert_widget()
-        )
-        gmail_menu.addAction(convert_mbox_action)
 
         about = QAction("About", self)
         about.triggered.connect(self.show_about)
@@ -130,14 +123,13 @@ class MainWindow(QMainWindow):
         if current is not None and self.tabs.indexOf(current) >= 0:
             self.tabs.setCurrentWidget(current)
         self.stack.setCurrentIndex(0 if self.tabs.count() else 1)
-        # The Gmail converter is the only tool so far.
-        self.tools_menu.menuAction().setVisible(is_enabled("google_mail"))
 
     def show_settings(self, source_key: str | None = None) -> None:
         """Open the Settings window, on the page of ``source_key`` if given."""
         dialog = SettingsDialog(self, source_key)
         dialog.sources_changed.connect(self.refresh_sources)
-        dialog.exec()
+        if dialog.exec() == SettingsDialog.Accepted and dialog.convert_mbox:
+            self.source_tabs["google_mail"].open_convert_widget()
 
     def step_text_scale(self, delta: int) -> None:
         """Change the saved text scale by ``delta`` percent (0 resets it) and apply it."""

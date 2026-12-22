@@ -54,6 +54,7 @@ class SourcePage(QWidget):
     """Settings of one export source. Nothing is saved until ``save`` is called."""
 
     enabled_changed = Signal(bool)
+    convert_requested = Signal()
 
     def __init__(self, source: Source) -> None:
         super().__init__()
@@ -100,6 +101,18 @@ class SourcePage(QWidget):
             self.index_max_body.setRange(*sources.INDEX_MAX_BODY_RANGE)
             self.index_max_body.setValue(sources.index_max_body())
             form.addRow("Max body chars in index", self.index_max_body)
+            self.convert_button = QPushButton("Convert mbox…")
+            self.convert_button.clicked.connect(lambda: self.convert_requested.emit())
+            convert_row = QHBoxLayout()
+            convert_row.addWidget(self.convert_button)
+            convert_row.addStretch(1)
+            form.addRow("SQLite index", convert_row)
+            form.addRow(
+                hint_label(
+                    "Makes a SQLite index of an .mbox file, which loads faster. This saves the "
+                    "settings, closes this window and opens the converter."
+                )
+            )
 
         self.map_tile_key: QLineEdit | None = None
         if source.key == "runkeeper":
