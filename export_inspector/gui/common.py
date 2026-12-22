@@ -47,12 +47,13 @@ def remember_text(key: str, value: str) -> None:
 def dialog_start_path(key: str, fallback: str = "") -> str:
     """Return a start directory for a file dialog from the path saved under ``key``.
 
-    A saved folder is used as is, and a saved file gives its parent folder. When neither
-    exists, ``fallback`` is returned; an empty saved value (and no fallback) gives "".
+    A saved folder is used as is, and a saved file gives its parent folder. When nothing
+    is saved or neither exists, ``fallback`` is returned as is, so it can be a file name
+    for a save dialog to propose.
     """
-    saved = settings_text(key, fallback).strip()
+    saved = settings_text(key).strip()
     if not saved:
-        return ""
+        return fallback
     path = Path(saved).expanduser()
     if path.is_dir():
         return str(path)
