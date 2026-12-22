@@ -126,11 +126,6 @@ def apply_appearance(appearance: AppearanceSettings) -> None:
     """
     font = interface_font(appearance)
     QApplication.setFont(font)
-    style_sheet = QApplication.instance().styleSheet()
-    if style_sheet:
-        # With a stylesheet (a theme), widgets only pick up a new application font when the
-        # stylesheet is set again.
-        QApplication.instance().setStyleSheet(style_sheet)
     mono = detail_font(appearance)
     row_height = QFontMetrics(font).height() + 10
     for widget in QApplication.allWidgets():

@@ -128,15 +128,13 @@ class MainWindow(QMainWindow):
 
     def show_settings(self, source_key: str | None = None) -> None:
         """Open the Settings window, on the page of ``source_key`` if given."""
-        theme = self.themes.current
-        dialog = SettingsDialog(self, source_key, theme.name if theme else "System")
+        dialog = SettingsDialog(self, source_key, self.themes)
         dialog.sources_changed.connect(self.refresh_sources)
         dialog.sources_changed.connect(self.refresh_look)
         dialog.exec()
         if dialog.convert_mbox:
             self.source_tabs["google_mail"].open_convert_widget()
-        elif dialog.choose_theme:
-            self.themes.open_picker()
+        dialog.deleteLater()
 
     def step_text_scale(self, delta: int) -> None:
         """Change the saved text scale by ``delta`` percent (0 resets it) and apply it."""
