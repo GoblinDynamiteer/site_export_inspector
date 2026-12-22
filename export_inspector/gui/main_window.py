@@ -46,7 +46,7 @@ TAB_CLASSES = {
 
 class MainWindow(QMainWindow):
     """Top-level window with one tab per export source that is turned on,
-    the File menu (Settings, Theme, Quit), and the Ctrl++ / Ctrl+- / Ctrl+0 text
+    the File menu (Settings, Quit), and the Ctrl++ / Ctrl+- / Ctrl+0 text
     scale shortcuts."""
 
     def __init__(self) -> None:
@@ -71,7 +71,6 @@ class MainWindow(QMainWindow):
         settings_action.setShortcut("Ctrl+,")
         settings_action.triggered.connect(lambda: self.show_settings())
         file_menu.addAction(settings_action)
-        self.themes.add_to_menu(file_menu)
         file_menu.addSeparator()
         quit_action = QAction("Quit", self)
         quit_action.setShortcut("Ctrl+Q")
@@ -129,11 +128,15 @@ class MainWindow(QMainWindow):
 
     def show_settings(self, source_key: str | None = None) -> None:
         """Open the Settings window, on the page of ``source_key`` if given."""
-        dialog = SettingsDialog(self, source_key)
+        theme = self.themes.current
+        dialog = SettingsDialog(self, source_key, theme.name if theme else "System")
         dialog.sources_changed.connect(self.refresh_sources)
         dialog.sources_changed.connect(self.refresh_look)
-        if dialog.exec() == SettingsDialog.Accepted and dialog.convert_mbox:
+        dialog.exec()
+        if dialog.convert_mbox:
             self.source_tabs["google_mail"].open_convert_widget()
+        elif dialog.choose_theme:
+            self.themes.open_picker()
 
     def step_text_scale(self, delta: int) -> None:
         """Change the saved text scale by ``delta`` percent (0 resets it) and apply it."""

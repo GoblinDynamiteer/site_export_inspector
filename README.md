@@ -233,7 +233,7 @@ you have; turn them on or off later in `File > Settings`. Each source has its ow
 settings page there with its path, timezone and other options, also reachable
 with `Source settings…` in the tab. Press `Load` in the tab to read the export.
 
-`File > Theme…` opens the theme picker from
+`Choose theme…` in `File > Settings > Appearance` opens the theme picker from
 [jutils](https://github.com/GoblinDynamiteer/jutils), with light and dark themes and
 your own. The Runkeeper map follows the theme and the text size.
 

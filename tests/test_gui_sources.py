@@ -248,3 +248,14 @@ def test_theme_is_remembered_and_keeps_the_text_size(window, qt_app) -> None:
         again.themes.choose(None)
     finally:
         window.themes.choose(None)
+
+
+def test_theme_button_closes_settings_and_opens_the_picker(window, monkeypatch) -> None:
+    opened: list[int] = []
+    monkeypatch.setattr(window.themes, "open_picker", lambda: opened.append(1))
+    monkeypatch.setattr(SettingsDialog, "exec", lambda dialog: dialog.reject())
+    window.show_settings()
+    assert not opened
+    monkeypatch.setattr(SettingsDialog, "exec", lambda dialog: dialog.theme_button.click())
+    window.show_settings()
+    assert opened == [1]

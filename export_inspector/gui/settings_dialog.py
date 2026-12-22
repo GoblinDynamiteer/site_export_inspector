@@ -53,7 +53,12 @@ class SettingsDialog(QDialog):
 
     sources_changed = Signal()
 
-    def __init__(self, parent: QWidget | None = None, source_key: str | None = None) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        source_key: str | None = None,
+        theme_name: str = "System",
+    ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Settings — Export Inspector")
 
@@ -70,6 +75,15 @@ class SettingsDialog(QDialog):
         scale_row.addWidget(self.scale_slider, 1)
         scale_row.addWidget(self.scale_value)
         appearance_form = QFormLayout()
+        self.choose_theme = False
+        self.theme_button = QPushButton("Choose theme…")
+        self.theme_button.setToolTip("Saves the settings, closes this window and opens the themes.")
+        self.theme_button.clicked.connect(self.accept_and_choose_theme)
+        theme_row = QHBoxLayout()
+        theme_row.addWidget(QLabel(theme_name))
+        theme_row.addWidget(self.theme_button)
+        theme_row.addStretch(1)
+        appearance_form.addRow("Theme", theme_row)
         appearance_form.addRow("Text size", scale_row)
         scale_hint = QLabel(
             "Relative to the system font. Shortcuts: Ctrl++ larger, Ctrl+- smaller, Ctrl+0 reset."
@@ -281,6 +295,14 @@ class SettingsDialog(QDialog):
             page.clear_paths()
         self.forget_requested = True
         self.forget_hint.show()
+
+    def accept_and_choose_theme(self) -> None:
+        """Save and close like OK, and set ``choose_theme`` so the caller opens the picker.
+
+        The picker belongs to the main window, which this modal dialog blocks.
+        """
+        self.accept()
+        self.choose_theme = self.result() == QDialog.Accepted
 
     def accept_and_convert(self) -> None:
         """Save and close like OK, and set ``convert_mbox`` so the caller opens the converter.
