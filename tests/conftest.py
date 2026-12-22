@@ -6,7 +6,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QSettings  # noqa: E402
+from PySide6.QtCore import QEvent, QSettings, QStandardPaths  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from tests.gui_snapshot import Snapshot  # noqa: E402
@@ -40,6 +40,8 @@ def qt_app(tmp_path):
     """
     from export_inspector.gui import appearance, common
 
+    # Keeps jutils away from the real ~/.config/jutils/themes.json.
+    QStandardPaths.setTestModeEnabled(True)
     settings_dir = tmp_path / "settings"
     previous_format = QSettings.defaultFormat()
     QSettings.setDefaultFormat(QSettings.IniFormat)
@@ -48,6 +50,11 @@ def qt_app(tmp_path):
     application = QApplication.instance() or QApplication([])
     original = appearance.system_font()
     yield application
+    # Themes and text sizes restyle every living widget, so don't pile up old windows.
+    for widget in application.topLevelWidgets():
+        widget.close()
+        widget.deleteLater()
+    application.sendPostedEvents(None, QEvent.DeferredDelete)
     QApplication.setFont(original)
     QSettings.setDefaultFormat(previous_format)
 

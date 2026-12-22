@@ -211,3 +211,40 @@ def test_convert_button_stays_open_on_an_unknown_timezone(window, monkeypatch) -
     page.timezone.setCurrentText("UTC")
     dialog.accept()
     assert not dialog.convert_mbox
+
+
+def test_forgetting_paths_waits_for_apply(window) -> None:
+    sources.save_source_path("untappd", "/data/checkins.json")
+    sources.save_source_timezone("runkeeper", "UTC")
+    common.remember_text(sources.INDEX_OUTPUT_SETTING, "/data/index.sqlite")
+    common.remember_text(sources.CONVERT_MBOX_SETTING, "/data/mail.mbox")
+    dialog = SettingsDialog(window)
+    dialog.forget_paths()
+    assert sources.source_path("untappd") == "/data/checkins.json"
+
+    dialog.apply()
+    assert sources.source_path("untappd") == ""
+    assert common.settings_text(sources.INDEX_OUTPUT_SETTING) == ""
+    assert common.settings_text(sources.CONVERT_MBOX_SETTING) == ""
+    assert sources.source_timezone("runkeeper") == "UTC"
+
+
+def test_theme_is_remembered_and_keeps_the_text_size(window, qt_app) -> None:
+    window.show()
+    window.step_text_scale(50)
+    size = qt_app.font().pointSizeF()
+    theme = window.themes.themes()[0]
+    window.themes.choose(theme)
+    try:
+        qt_app.processEvents()
+        assert window.tabs.font().pointSizeF() == size
+        window.step_text_scale(50)
+        qt_app.processEvents()
+        assert window.tabs.font().pointSizeF() == qt_app.font().pointSizeF() > size
+        window.themes.choose(None)
+        common.app_settings().setValue("theme", theme.id)
+        again = MainWindow()
+        assert again.themes.current == theme
+        again.themes.choose(None)
+    finally:
+        window.themes.choose(None)

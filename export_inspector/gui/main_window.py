@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from jutils.theme import ThemeController
+
 from export_inspector.gui.appearance import (
     TEXT_SCALE_DEFAULT,
     TEXT_SCALE_MAX,
@@ -26,6 +28,7 @@ from export_inspector.gui.appearance import (
     load_appearance,
     save_appearance,
 )
+from export_inspector.gui.common import app_settings
 from export_inspector.gui.mail.tab import GoogleMailTab
 from export_inspector.gui.messenger.tab import MessengerTab
 from export_inspector.gui.runkeeper.tab import RunkeeperTab
@@ -43,13 +46,16 @@ TAB_CLASSES = {
 
 class MainWindow(QMainWindow):
     """Top-level window with one tab per export source that is turned on,
-    the File menu (Settings, Quit), and the Ctrl++ / Ctrl+- / Ctrl+0 text
+    the File menu (Settings, Theme, Quit), and the Ctrl++ / Ctrl+- / Ctrl+0 text
     scale shortcuts."""
 
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("Export Inspector")
         self.resize(1400, 920)
+
+        self.themes = ThemeController(app_settings(), self)
+        self.themes.restore()
 
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
@@ -65,6 +71,7 @@ class MainWindow(QMainWindow):
         settings_action.setShortcut("Ctrl+,")
         settings_action.triggered.connect(lambda: self.show_settings())
         file_menu.addAction(settings_action)
+        self.themes.add_to_menu(file_menu)
         file_menu.addSeparator()
         quit_action = QAction("Quit", self)
         quit_action.setShortcut("Ctrl+Q")
@@ -82,6 +89,7 @@ class MainWindow(QMainWindow):
             self.addAction(action)
 
         self.refresh_sources()
+        self.themes.theme_changed.connect(lambda _theme: self.refresh_look())
 
     def build_empty_page(self) -> QWidget:
         """Return the page shown when every source is turned off."""
@@ -123,6 +131,7 @@ class MainWindow(QMainWindow):
         """Open the Settings window, on the page of ``source_key`` if given."""
         dialog = SettingsDialog(self, source_key)
         dialog.sources_changed.connect(self.refresh_sources)
+        dialog.sources_changed.connect(self.refresh_look)
         if dialog.exec() == SettingsDialog.Accepted and dialog.convert_mbox:
             self.source_tabs["google_mail"].open_convert_widget()
 
@@ -135,4 +144,10 @@ class MainWindow(QMainWindow):
             scale = TEXT_SCALE_DEFAULT
         appearance = replace(appearance, text_scale=scale)
         save_appearance(appearance)
-        apply_appearance(appearance)
+        self.refresh_look()
+
+    def refresh_look(self) -> None:
+        """Apply the saved text sizes again, and let the map follow the theme and text size."""
+        apply_appearance(load_appearance())
+        if "runkeeper" in self.source_tabs:
+            self.source_tabs["runkeeper"].refresh_look()

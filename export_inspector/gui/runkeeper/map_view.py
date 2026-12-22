@@ -9,15 +9,46 @@ from urllib.parse import quote
 from export_inspector import runkeeper
 
 TILE_URL = "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+DARK_TILE_URL = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
 TILE_KEY_PARAM = "key"
+DARK_STYLE = """
+    body {
+      background: #1c1f24;
+    }
+    .summary {
+      border-color: rgba(255, 255, 255, 0.16);
+      background: rgba(28, 31, 36, 0.94);
+      color: #e6e8eb;
+    }
+    .meta {
+      color: #a9b0ba;
+    }
+    .leaflet-container {
+      background: #1c1f24;
+    }
+    .leaflet-bar a, .leaflet-popup-content-wrapper, .leaflet-popup-tip,
+    .leaflet-container .leaflet-control-attribution {
+      background: #2a2e35;
+      color: #e6e8eb;
+    }
+    .leaflet-container .leaflet-control-attribution a {
+      color: #8ab8e6;
+    }"""
 
 
-def tile_url(key: str = "") -> str:
+def empty_map_html(dark: bool = False) -> str:
+    """Return the blank page shown until a route is drawn."""
+    style = ' style="background: #1c1f24"' if dark else ""
+    return f"<html><body{style}></body></html>"
+
+
+def tile_url(key: str = "", dark: bool = False) -> str:
     """Return the Leaflet tile URL template, with the CARTO API key when one is given."""
+    url = DARK_TILE_URL if dark else TILE_URL
     key = key.strip()
     if not key:
-        return TILE_URL
-    return f"{TILE_URL}?{TILE_KEY_PARAM}={quote(key, safe='')}"
+        return url
+    return f"{url}?{TILE_KEY_PARAM}={quote(key, safe='')}"
 
 
 def build_embedded_runkeeper_map_html(
@@ -25,11 +56,12 @@ def build_embedded_runkeeper_map_html(
     points: list[dict[str, float | str | None]],
     timezone_name: str,
     tile_key: str = "",
+    dark: bool = False,
 ) -> str:
     """Return an HTML page that draws the activity's route with Leaflet on CARTO tiles.
 
     `tile_key` is the CARTO basemaps API key; without one CARTO serves
-    "API KEY REQUIRED" placeholder tiles. This is the GUI's compact map-only page,
+    "API KEY REQUIRED" placeholder tiles. `dark` picks tiles and colors for dark themes. This is the GUI's compact map-only page,
     deliberately separate from `runkeeper.build_map_html()`. Raises ValueError when
     `points` is empty.
     """
@@ -89,7 +121,7 @@ def build_embedded_runkeeper_map_html(
       color: #5f6b7a;
       font-size: 12px;
       line-height: 1.35;
-    }}
+    }}{DARK_STYLE if dark else ""}
   </style>
 </head>
 <body>
@@ -110,7 +142,7 @@ def build_embedded_runkeeper_map_html(
       attributionControl: true
     }});
 
-    L.tileLayer({json.dumps(tile_url(tile_key))}, {{
+    L.tileLayer({json.dumps(tile_url(tile_key, dark))}, {{
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
     }}).addTo(map);

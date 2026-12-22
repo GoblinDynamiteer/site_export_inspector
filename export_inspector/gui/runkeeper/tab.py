@@ -6,9 +6,10 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from PySide6.QtCore import QModelIndex, Qt, QUrl
-from PySide6.QtGui import QStandardItem, QStandardItemModel
+from PySide6.QtGui import QPalette, QStandardItem, QStandardItemModel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
+    QApplication,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
@@ -24,19 +25,23 @@ from PySide6.QtWidgets import (
 from export_inspector import runkeeper
 from export_inspector.runkeeper import details
 from export_inspector.runkeeper.ranks import ActivityRanks
-from export_inspector.gui.appearance import use_detail_font
+from export_inspector.gui.appearance import load_appearance, use_detail_font
 from export_inspector.gui.common import (
     line_edit,
     map_tile_key,
 )
-from export_inspector.gui.sources import SourceBar, source_path, source_timezone
-from export_inspector.gui.runkeeper.map_view import build_embedded_runkeeper_map_html
+from export_inspector.gui.sources import SourceBar, map_follows_text_size, source_path, source_timezone
+from export_inspector.gui.runkeeper.map_view import build_embedded_runkeeper_map_html, empty_map_html
 from export_inspector.gui.runkeeper.models import (
     RUNKEEPER_ACTIVITY_ROLE,
     RUNKEEPER_SEARCH_ROLE,
     RUNKEEPER_SORT_ROLE,
     RunkeeperActivityFilterProxy,
 )
+
+
+MAP_HEIGHT = 320
+
 
 class RunkeeperTab(QWidget):
     """Tab that loads Runkeeper ZIP exports (a ZIP or a folder of them), lists the
@@ -94,6 +99,8 @@ class RunkeeperTab(QWidget):
         self.map_hint.setWordWrap(True)
         self.map_hint.setVisible(False)
         self.map_view: QWebEngineView | None = None
+        self.map_shown = False
+        self.map_dark = False
         self.map_layout = QVBoxLayout()
 
         root = QVBoxLayout(self)
@@ -140,7 +147,7 @@ class RunkeeperTab(QWidget):
 
         self.route_points_cache.clear()
         if self.map_view is not None:
-            self.map_view.setHtml("<html><body></body></html>")
+            self.clear_map()
         self.ranks = ActivityRanks.from_activities(self.activities)
         self.populate_table()
         self.apply_filter()
@@ -152,7 +159,7 @@ class RunkeeperTab(QWidget):
             self.detail_text.setPlainText("No GPX activities found.")
             self.show_map_button.setEnabled(False)
             if self.map_view is not None:
-                self.map_view.setHtml("<html><body></body></html>")
+                self.clear_map()
 
     def populate_table(self) -> None:
         self.model.removeRows(0, self.model.rowCount())
@@ -221,7 +228,7 @@ class RunkeeperTab(QWidget):
         self.render_details(activity)
         self.show_map_button.setEnabled(True)
         if self.map_view is not None:
-            self.map_view.setHtml("<html><body></body></html>")
+            self.clear_map()
 
     def render_details(self, activity: runkeeper.Activity) -> None:
         timezone = self.timezone
@@ -240,6 +247,7 @@ class RunkeeperTab(QWidget):
 
         activity = self.selected_activity
         tile_key = map_tile_key()
+        dark = self.is_dark()
         cache_key = (str(activity.archive_path), activity.file_name)
         try:
             points = self.route_points_cache.get(cache_key)
@@ -253,6 +261,7 @@ class RunkeeperTab(QWidget):
                 points,
                 self.timezone,
                 tile_key,
+                dark,
             )
         except Exception as exc:
             QMessageBox.critical(self, "Map failed", str(exc))
@@ -262,7 +271,40 @@ class RunkeeperTab(QWidget):
 
         if self.map_view is None:
             self.map_view = QWebEngineView()
-            self.map_view.setMinimumHeight(320)
+            # A finished load can reset the zoom.
+            self.map_view.loadFinished.connect(self.update_map_zoom)
             self.map_layout.addWidget(self.map_view)
 
+        self.map_shown = True
+        self.map_dark = dark
         self.map_view.setHtml(map_html, QUrl("https://carto.com/"))
+        self.update_map_zoom()
+
+    def clear_map(self) -> None:
+        self.map_shown = False
+        self.map_dark = self.is_dark()
+        self.map_view.setHtml(empty_map_html(self.map_dark))
+
+    def is_dark(self) -> bool:
+        """Return whether the app has a dark look now, from a theme or from the system."""
+        # Not self.palette(): widgets get a new application palette a little later.
+        return QApplication.palette().color(QPalette.Window).lightness() < 128
+
+    def update_map_zoom(self) -> None:
+        """Scale the map's text and controls with the text size, unless that is turned off."""
+        scale = load_appearance().text_scale if map_follows_text_size() else 100
+        if self.map_view is not None:
+            self.map_view.setZoomFactor(scale / 100)
+            # The page is at least MAP_HEIGHT high before zooming; less gives a scroll bar.
+            self.map_view.setMinimumHeight(max(MAP_HEIGHT, MAP_HEIGHT * scale // 100))
+
+    def refresh_look(self) -> None:
+        """Follow a changed theme or text size in the map."""
+        if self.map_view is None:
+            return
+        self.update_map_zoom()
+        if self.map_dark != self.is_dark():
+            if self.map_shown:
+                self.show_map()
+            else:
+                self.clear_map()

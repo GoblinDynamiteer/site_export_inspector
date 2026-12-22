@@ -10,6 +10,8 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
   "PySide6>=6.10",
+  # Not the jutils on PyPI, which is another project.
+  "jutils @ git+https://github.com/GoblinDynamiteer/jutils@stable",
 ]
 
 [project.scripts]
