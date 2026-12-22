@@ -38,12 +38,16 @@ class Item:
 
 @dataclass(frozen=True)
 class Play:
-    """One entry of the watched history. `watched_at` is None when Trakt has no date."""
+    """One entry of the watched history. `watched_at` is None when Trakt has no date.
+
+    `repeats` holds later entries of the same item that `merge_repeats` counted as this play.
+    """
 
     id: int
     item: Item
     watched_at: datetime | None
     action: str
+    repeats: tuple[Play, ...] = ()
 
 
 @dataclass(frozen=True)

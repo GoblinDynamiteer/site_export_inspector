@@ -17,6 +17,10 @@ from export_inspector.trakt.titles import TitleSummary
 ACTIONS = {"watch": "Marked as watched", "checkin": "Check-in", "scrobble": "Scrobbled by a player"}
 
 
+def format_action(play: Play) -> str:
+    return ACTIONS.get(play.action, play.action or "-")
+
+
 def imdb_lines(imdb_id: str) -> list[str]:
     return [f"IMDb: https://www.imdb.com/title/{imdb_id}/"] if imdb_id else []
 
@@ -37,7 +41,11 @@ def play_details_text(export: Export, play: Play, timezone_name: str) -> str:
         lines.append(f"Episode: {format_episode(item)}")
     lines += [
         f"Watched: {format_date(play.watched_at, timezone_name)}",
-        f"Added as: {ACTIONS.get(play.action, play.action or '-')}",
+        f"Added as: {format_action(play)}",
+        *(
+            f"Also logged: {format_date(repeat.watched_at, timezone_name)} ({format_action(repeat)})"
+            for repeat in play.repeats
+        ),
         f"Times watched: {times}",
         rating_line(export, item.key, "Your rating", timezone_name),
     ]

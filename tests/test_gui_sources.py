@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QMessageBox
@@ -277,3 +279,35 @@ def test_theme_picker_opens_on_top_of_the_modal_settings(window, qt_app, monkeyp
     finally:
         window.themes.choose(None)
     assert seen == ["System", theme.name] * 2
+
+
+def test_repeated_trakt_plays_are_hidden_as_set_in_settings(window, tmp_path) -> None:
+    movie = {"title": "Example Heist", "year": 2015, "ids": {"trakt": 11}}
+    plays = [
+        {"id": n, "type": "movie", "action": "watch", "movie": movie, "watched_at": f"2026-01-01T{t}:00.000Z"}
+        for n, t in enumerate(("10:00", "10:45", "14:00"))
+    ]
+    (tmp_path / "watched-history-1.json").write_text(json.dumps(plays), encoding="utf-8")
+    sources.save_source_path("trakt", str(tmp_path))
+    trakt_tab = window.source_tabs["trakt"]
+    trakt_tab.load_export()
+    status = trakt_tab.history.status_label
+    assert status.text() == "2/2"
+
+    dialog = SettingsDialog(window)
+    dialog.sources_changed.connect(window.refresh_sources)
+    page = dialog.source_pages["trakt"]
+    assert page.merge_repeats.isChecked()
+    assert (page.merge_hours.value(), page.merge_hours.isEnabled()) == (3, True)
+    page.merge_hours.setValue(5)
+    dialog.apply()
+    assert status.text() == "1/1"
+
+    page.merge_repeats.setChecked(False)
+    assert not page.merge_hours.isEnabled()
+    dialog.apply()
+    assert status.text() == "3/3"
+    # The hours are remembered while it is off.
+    page = SettingsDialog(window).source_pages["trakt"]
+    assert not page.merge_repeats.isChecked()
+    assert (page.merge_hours.value(), page.merge_hours.isEnabled()) == (5, False)
