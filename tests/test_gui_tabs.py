@@ -72,7 +72,7 @@ def test_main_window_has_all_tabs(window) -> None:
     tabs = window.tabs
     assert [tabs.tabText(i) for i in range(tabs.count())] == TAB_TITLES
     menus = [action.text() for action in window.menuBar().actions()]
-    assert menus == ["File", "About"]
+    assert menus == ["File"]
 
 
 def test_messenger_tab_loads_threads_and_filters(window, make_snapshot, tmp_path) -> None:
