@@ -102,7 +102,11 @@ def test_settings_dialog_apply_saves_and_applies(app) -> None:
     assert [dialog.categories.item(i).text() for i in range(dialog.categories.count())] == [
         "Appearance",
         "Detail panes",
-        "Map",
+        "Sources",
+        "Messenger",
+        "Google Mail",
+        "Untappd",
+        "Runkeeper",
     ]
 
     dialog.scale_slider.setValue(130)
@@ -120,16 +124,18 @@ def test_settings_dialog_apply_saves_and_applies(app) -> None:
 
 def test_settings_dialog_saves_and_clears_map_tile_key(app) -> None:
     dialog = SettingsDialog()
-    assert dialog.map_tile_key.text() == ""
+    key_edit = dialog.source_pages["runkeeper"].map_tile_key
+    assert key_edit.text() == ""
 
-    dialog.map_tile_key.setText("  example-key  ")
+    key_edit.setText("  example-key  ")
     dialog.apply()
     assert common.map_tile_key() == "example-key"
     dialog.restore_defaults()
-    assert dialog.map_tile_key.text() == "  example-key  "
-    assert SettingsDialog().map_tile_key.text() == "example-key"
+    assert key_edit.text() == "  example-key  "
+    reopened = SettingsDialog()
+    assert reopened.source_pages["runkeeper"].map_tile_key.text() == "example-key"
 
-    dialog.map_tile_key.setText("")
+    key_edit.setText("")
     dialog.apply()
     assert common.map_tile_key() == ""
     assert not common.app_settings().contains(common.MAP_TILE_KEY_SETTING)

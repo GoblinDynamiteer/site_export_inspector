@@ -226,7 +226,12 @@ Or, after installing the package:
 export-inspector
 ```
 
-The GUI includes tabs for supported export types. The Google Mail tab can load
+The GUI has one tab per export type. On the first start it asks which exports
+you have; turn them on or off later in `File > Settings`. Each source has its own
+settings page there with its path, timezone and other options, also reachable
+with `Source settings…` in the tab. Press `Load` in the tab to read the export.
+
+The Google Mail tab can load
 Gmail `.mbox` files or generated SQLite indexes, filter messages live, show a
 message table with details below, and convert an `.mbox` to SQLite from
 `Tools > Gmail > Convert mbox` after asking where to save it. The Untappd tab can load a JSON export, filter check-ins,

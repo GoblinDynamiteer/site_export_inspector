@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from export_inspector.gmail import sqlite_index
+from export_inspector.gui import sources
 from export_inspector.gui.common import (
     dialog_start_path,
     line_edit,
@@ -144,12 +145,9 @@ class ConvertMboxWidget(QWidget):
         self.refresh_source_path()
 
     def refresh_source_path(self) -> None:
-        source_path = self.gmail_tab.path_edit.text().strip()
+        source_path = sources.source_path("google_mail")
         if not source_path:
-            source_path = settings_text(
-                "google_mail/convert_mbox_path",
-                settings_text("google_mail/input_path"),
-            )
+            source_path = settings_text("google_mail/convert_mbox_path")
         self.path_edit.setText(source_path)
 
     def pick_mbox(self) -> None:
@@ -225,8 +223,8 @@ class ConvertMboxWidget(QWidget):
         self.reset_controls()
         remember_text("google_mail/convert_mbox_path", str(result.mbox_path))
         remember_text("google_mail/index_output", str(result.index_path))
-        self.gmail_tab.path_edit.setText(str(result.index_path))
-        remember_text("google_mail/input_path", str(result.index_path))
+        sources.save_source_path("google_mail", str(result.index_path))
+        self.gmail_tab.refresh_source()
         QMessageBox.information(
             self,
             "Conversion complete",

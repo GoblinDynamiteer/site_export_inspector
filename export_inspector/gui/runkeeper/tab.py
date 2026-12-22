@@ -9,8 +9,6 @@ from PySide6.QtCore import QModelIndex, Qt, QUrl
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
-    QFileDialog,
-    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
@@ -28,13 +26,10 @@ from export_inspector.runkeeper import details
 from export_inspector.runkeeper.ranks import ActivityRanks
 from export_inspector.gui.appearance import use_detail_font
 from export_inspector.gui.common import (
-    DEFAULT_TIMEZONE,
-    dialog_start_path,
     line_edit,
     map_tile_key,
-    remember_text,
-    settings_text,
 )
+from export_inspector.gui.sources import SourceBar, source_path, source_timezone
 from export_inspector.gui.runkeeper.map_view import build_embedded_runkeeper_map_html
 from export_inspector.gui.runkeeper.models import (
     RUNKEEPER_ACTIVITY_ROLE,
@@ -58,17 +53,9 @@ class RunkeeperTab(QWidget):
         self.ranks = ActivityRanks()
         self.selected_activity: runkeeper.Activity | None = None
 
-        self.path_edit = line_edit("Runkeeper ZIP export or folder of ZIPs")
-        self.path_edit.setText(settings_text("runkeeper/input_path"))
-        browse_file = QPushButton("Browse ZIP")
-        browse_file.clicked.connect(self.pick_input_file)
-        browse_directory = QPushButton("Browse Folder")
-        browse_directory.clicked.connect(self.pick_input_directory)
-        load_button = QPushButton("Load")
-        load_button.clicked.connect(self.load_export)
-
-        self.timezone_edit = line_edit(text=DEFAULT_TIMEZONE)
-        self.timezone_edit.editingFinished.connect(self.refresh_loaded_display)
+        self.source_bar = SourceBar("runkeeper")
+        self.source_bar.load_requested.connect(self.load_export)
+        self.timezone = source_timezone("runkeeper")
         self.filter_edit = line_edit("Filter activities")
         self.filter_edit.textChanged.connect(self.apply_filter)
         self.status_label = QLabel("0/0")
@@ -102,7 +89,7 @@ class RunkeeperTab(QWidget):
         self.show_map_button.setEnabled(False)
         self.map_hint = QLabel(
             "No map tile key: the map shows \"API KEY REQUIRED\" tiles. "
-            "Add a free CARTO basemaps key in File → Settings → Map."
+            "Add a free CARTO basemaps key in File → Settings → Runkeeper."
         )
         self.map_hint.setWordWrap(True)
         self.map_hint.setVisible(False)
@@ -113,16 +100,7 @@ class RunkeeperTab(QWidget):
         root.setContentsMargins(18, 18, 18, 18)
         root.setSpacing(14)
 
-        source_box = QGroupBox("Source")
-        source_layout = QGridLayout(source_box)
-        source_layout.addWidget(QLabel("Path"), 0, 0)
-        source_layout.addWidget(self.path_edit, 0, 1, 1, 2)
-        source_layout.addWidget(browse_file, 0, 3)
-        source_layout.addWidget(browse_directory, 0, 4)
-        source_layout.addWidget(load_button, 0, 5)
-        source_layout.addWidget(QLabel("Timezone"), 1, 0)
-        source_layout.addWidget(self.timezone_edit, 1, 1, 1, 2)
-        root.addWidget(source_box)
+        root.addWidget(self.source_bar)
 
         filter_box = QGroupBox("Filter")
         filter_layout = QHBoxLayout(filter_box)
@@ -143,33 +121,12 @@ class RunkeeperTab(QWidget):
         detail_layout.addLayout(self.map_layout)
         root.addWidget(detail_box, 2)
 
-    def pick_input_file(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Select Runkeeper ZIP",
-            dialog_start_path("runkeeper/input_path"),
-            "ZIP Files (*.zip)",
-        )
-        if path:
-            self.path_edit.setText(path)
-            remember_text("runkeeper/input_path", path)
-
-    def pick_input_directory(self) -> None:
-        path = QFileDialog.getExistingDirectory(
-            self,
-            "Select Runkeeper ZIP folder",
-            dialog_start_path("runkeeper/input_path"),
-        )
-        if path:
-            self.path_edit.setText(path)
-            remember_text("runkeeper/input_path", path)
-
     def load_export(self) -> None:
-        """Load the ZIP or folder from the path field, warning in a dialog if loading fails."""
-        input_path = self.path_edit.text().strip()
+        """Load the ZIP or folder set in the source settings, warning in a dialog if loading fails."""
+        input_path = source_path("runkeeper")
         if not input_path:
             QMessageBox.warning(
-                self, "Missing input", "Select a Runkeeper ZIP file or folder first."
+                self, "Missing input", "Set a Runkeeper ZIP file or folder in Source settings… first."
             )
             return
 
@@ -180,8 +137,6 @@ class RunkeeperTab(QWidget):
         except (Exception, SystemExit) as exc:
             QMessageBox.critical(self, "Load failed", str(exc))
             return
-
-        remember_text("runkeeper/input_path", input_path)
 
         self.route_points_cache.clear()
         if self.map_view is not None:
@@ -201,7 +156,7 @@ class RunkeeperTab(QWidget):
 
     def populate_table(self) -> None:
         self.model.removeRows(0, self.model.rowCount())
-        timezone = self.timezone_edit.text().strip() or DEFAULT_TIMEZONE
+        timezone = self.timezone
         for activity in self.activities:
             row = [
                 QStandardItem(
@@ -227,6 +182,14 @@ class RunkeeperTab(QWidget):
                 item.setData(sort_values[column], RUNKEEPER_SORT_ROLE)
             self.model.appendRow(row)
         self.proxy_model.sort(0, Qt.DescendingOrder)
+
+    def refresh_source(self) -> None:
+        """Pick up changed source settings; a new path is used at the next Load."""
+        self.source_bar.refresh()
+        timezone = source_timezone("runkeeper")
+        if timezone != self.timezone:
+            self.timezone = timezone
+            self.refresh_loaded_display()
 
     def refresh_loaded_display(self) -> None:
         if not self.activities:
@@ -261,7 +224,7 @@ class RunkeeperTab(QWidget):
             self.map_view.setHtml("<html><body></body></html>")
 
     def render_details(self, activity: runkeeper.Activity) -> None:
-        timezone = self.timezone_edit.text().strip() or DEFAULT_TIMEZONE
+        timezone = self.timezone
         self.detail_text.setPlainText(
             details.activity_details_text(activity, self.ranks, timezone, len(self.photos))
         )
@@ -288,7 +251,7 @@ class RunkeeperTab(QWidget):
             map_html = build_embedded_runkeeper_map_html(
                 activity,
                 points,
-                self.timezone_edit.text().strip() or DEFAULT_TIMEZONE,
+                self.timezone,
                 tile_key,
             )
         except Exception as exc:

@@ -16,10 +16,10 @@ import zipfile
 
 import pytest
 from PySide6.QtCore import QElapsedTimer
-from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QTabWidget, QWidget
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
 
 from export_inspector import google_mail
-from export_inspector.gui import common
+from export_inspector.gui import common, sources
 from export_inspector.gui.main_window import MainWindow
 from tests.gui_snapshot import FIXTURES, Snapshot, each_row_detail
 
@@ -48,8 +48,7 @@ def window(qt_app, message_boxes):
 
 
 def tab(window, title: str) -> QWidget:
-    tabs = window.centralWidget()
-    assert isinstance(tabs, QTabWidget)
+    tabs = window.tabs
     for index in range(tabs.count()):
         if tabs.tabText(index) == title:
             return tabs.widget(index)
@@ -70,7 +69,7 @@ def wait_until(condition, timeout_ms: int = 10000) -> None:
 
 
 def test_main_window_has_all_tabs(window) -> None:
-    tabs = window.centralWidget()
+    tabs = window.tabs
     assert [tabs.tabText(i) for i in range(tabs.count())] == TAB_TITLES
     menus = [action.text() for action in window.menuBar().actions()]
     assert menus == ["File", "Tools", "About"]
@@ -96,7 +95,7 @@ def test_messenger_tab_loads_threads_and_filters(window, make_snapshot, tmp_path
     messenger = tab(window, "Messenger")
     snapshot = make_snapshot("messenger", {str(tmp_path): "<TMP>"})
 
-    messenger.path_edit.setText(str(source))
+    sources.save_source_path("messenger", str(source))
     messenger.load_chat()
     snapshot.add("status", messenger.status_label.text())
     snapshot.add(
@@ -131,7 +130,7 @@ def test_gmail_tab_loads_mbox(window, make_snapshot) -> None:
     gmail = tab(window, "Google Mail")
     snapshot = make_snapshot("gmail_mbox")
 
-    gmail.path_edit.setText(str(FIXTURES / "gmail" / "sample.mbox"))
+    sources.save_source_path("google_mail", str(FIXTURES / "gmail" / "sample.mbox"))
     gmail.load_mail()
     check_gmail_tab(gmail, snapshot)
     snapshot.assert_matches()
@@ -148,7 +147,7 @@ def test_gmail_tab_loads_sqlite_index(window, make_snapshot, tmp_path) -> None:
     gmail = tab(window, "Google Mail")
     snapshot = make_snapshot("gmail_sqlite", {str(tmp_path): "<TMP>"})
 
-    gmail.path_edit.setText(str(index_path))
+    sources.save_source_path("google_mail", str(index_path))
     gmail.load_mail()
     check_gmail_tab(gmail, snapshot)
     snapshot.assert_matches()
@@ -160,7 +159,7 @@ def test_gmail_convert_widget_indexes_and_loads(window, message_boxes, monkeypat
     monkeypatch.setattr(
         QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(index_path), "")
     )
-    gmail.path_edit.setText(str(FIXTURES / "gmail" / "sample.mbox"))
+    sources.save_source_path("google_mail", str(FIXTURES / "gmail" / "sample.mbox"))
 
     gmail.open_convert_widget()
     widget = gmail.convert_widget
@@ -169,7 +168,8 @@ def test_gmail_convert_widget_indexes_and_loads(window, message_boxes, monkeypat
     wait_until(lambda: widget.conversion_thread is None and not widget.isVisible())
 
     assert index_path.exists()
-    assert gmail.path_edit.text() == str(index_path)
+    assert sources.source_path("google_mail") == str(index_path)
+    assert gmail.source_bar.label.toolTip() == str(index_path)
     assert gmail.status_label.text() == "2/2"
     assert message_boxes == [
         ("information", "Conversion complete", f"Indexed 2 messages into:\n{index_path}")
@@ -180,7 +180,7 @@ def test_untappd_tab_loads_all_views(window, make_snapshot) -> None:
     untappd_tab = tab(window, "Untappd")
     snapshot = make_snapshot("untappd")
 
-    untappd_tab.path_edit.setText(str(FIXTURES / "untappd" / "checkins_multi.json"))
+    sources.save_source_path("untappd", str(FIXTURES / "untappd" / "checkins_multi.json"))
     untappd_tab.load_export()
     snapshot.add("status", untappd_tab.status_label.text())
     views = [
@@ -223,7 +223,7 @@ def test_runkeeper_tab_loads_activities_and_map(window, make_snapshot, monkeypat
 
     monkeypatch.setattr(module_of(runkeeper_tab), "QWebEngineView", FakeWebView)
 
-    runkeeper_tab.path_edit.setText(str(zip_path))
+    sources.save_source_path("runkeeper", str(zip_path))
     runkeeper_tab.load_export()
     snapshot.add("status", runkeeper_tab.status_label.text())
     snapshot.add_table("table", runkeeper_tab.table)
@@ -255,28 +255,16 @@ def test_runkeeper_tab_loads_activities_and_map(window, make_snapshot, monkeypat
     assert runkeeper_tab.map_hint.isHidden()
 
 
-def test_loading_remembers_input_paths(window, tmp_path) -> None:
-    untappd_tab = tab(window, "Untappd")
-    untappd_tab.path_edit.setText(str(FIXTURES / "untappd" / "checkins_multi.json"))
-    untappd_tab.load_export()
-    gmail = tab(window, "Google Mail")
-    gmail.path_edit.setText(str(FIXTURES / "gmail" / "sample.mbox"))
-    gmail.load_mail()
-
-    assert common.settings_text("untappd/input_path") == str(FIXTURES / "untappd" / "checkins_multi.json")
-    assert common.settings_text("google_mail/input_path") == str(FIXTURES / "gmail" / "sample.mbox")
-
-
 @pytest.mark.parametrize(
-    ("title", "load"),
+    ("key", "title", "load"),
     [
-        ("Messenger", "load_chat"),
-        ("Google Mail", "load_mail"),
-        ("Untappd", "load_export"),
-        ("Runkeeper", "load_export"),
+        ("messenger", "Messenger", "load_chat"),
+        ("google_mail", "Google Mail", "load_mail"),
+        ("untappd", "Untappd", "load_export"),
+        ("runkeeper", "Runkeeper", "load_export"),
     ],
 )
-def test_loading_a_missing_path_shows_an_error(window, monkeypatch, tmp_path, title, load) -> None:
+def test_loading_a_missing_path_shows_an_error(window, monkeypatch, tmp_path, key, title, load) -> None:
     """A missing input file must show a dialog, not exit the app (loaders raise SystemExit)."""
 
     errors: list[str] = []
@@ -284,7 +272,7 @@ def test_loading_a_missing_path_shows_an_error(window, monkeypatch, tmp_path, ti
         monkeypatch.setattr(QMessageBox, kind, lambda _parent, _title, text, *a, **k: errors.append(text))
     widget = tab(window, title)
     missing = tmp_path / "missing-export"
-    widget.path_edit.setText(str(missing))
+    sources.save_source_path(key, str(missing))
     getattr(widget, load)()
     assert len(errors) == 1
     assert str(missing) in errors[0]

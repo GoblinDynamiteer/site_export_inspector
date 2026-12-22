@@ -6,16 +6,13 @@ from PySide6.QtCore import QDate
 from PySide6.QtWidgets import (
     QCheckBox,
     QDateEdit,
-    QFileDialog,
     QFormLayout,
-    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QListWidget,
     QMessageBox,
     QPlainTextEdit,
-    QPushButton,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -24,13 +21,8 @@ from PySide6.QtWidgets import (
 from export_inspector import messenger
 from export_inspector.messenger import search
 from export_inspector.gui.appearance import use_detail_font
-from export_inspector.gui.common import (
-    DEFAULT_TIMEZONE,
-    dialog_start_path,
-    line_edit,
-    remember_text,
-    settings_text,
-)
+from export_inspector.gui.common import line_edit
+from export_inspector.gui.sources import SourceBar, source_path, source_timezone
 
 
 def iso_date(date_edit: QDateEdit) -> str:
@@ -67,9 +59,10 @@ class MessengerTab(QWidget):
         self.thread_signatures: list[tuple[str, ...]] = []
         self.available_threads: list[tuple[tuple[str, ...], list[str]]] = []
 
-        self.path_edit = line_edit("JSON file or folder with message_*.json files")
-        self.path_edit.setText(settings_text("messenger/input_path"))
-        self.timezone_edit = line_edit(text=DEFAULT_TIMEZONE)
+        self.source_bar = SourceBar("messenger")
+        self.source_bar.load_requested.connect(self.load_chat)
+        self.timezone = source_timezone("messenger")
+        self.loaded_path: str | None = None
         self.filter_edit = line_edit(
             "Live filter: sender, text, attachment ref, reaction…"
         )
@@ -94,29 +87,14 @@ class MessengerTab(QWidget):
         self.viewer.setLineWrapMode(QPlainTextEdit.WidgetWidth)
         use_detail_font(self.viewer)
 
-        browse_file = QPushButton("Browse File")
-        browse_dir = QPushButton("Browse Folder")
-        browse_file.clicked.connect(self.pick_file)
-        browse_dir.clicked.connect(self.pick_directory)
-        load_button = QPushButton("Load Chat")
-        load_button.clicked.connect(self.load_chat)
-
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 18, 18, 18)
         root.setSpacing(14)
 
-        source_box = QGroupBox("Source")
-        source_layout = QGridLayout(source_box)
-        source_layout.addWidget(QLabel("Path"), 0, 0)
-        source_layout.addWidget(self.path_edit, 0, 1, 1, 3)
-        source_layout.addWidget(browse_file, 1, 1)
-        source_layout.addWidget(browse_dir, 1, 2)
-        source_layout.addWidget(load_button, 1, 3)
-        root.addWidget(source_box)
+        root.addWidget(self.source_bar)
 
         filter_box = QGroupBox("Filter")
         filter_layout = QFormLayout(filter_box)
-        filter_layout.addRow("Timezone", self.timezone_edit)
         filter_layout.addRow("Live text", self.filter_edit)
         from_row = QHBoxLayout()
         from_row.addWidget(self.from_enabled)
@@ -142,30 +120,23 @@ class MessengerTab(QWidget):
         messages_layout.addWidget(self.viewer)
         root.addWidget(messages_box, 1)
 
-    def pick_file(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Select Messenger JSON",
-            dialog_start_path("messenger/input_path"),
-            "JSON Files (*.json)",
-        )
-        if path:
-            self.path_edit.setText(path)
-            remember_text("messenger/input_path", path)
-
-    def pick_directory(self) -> None:
-        path = QFileDialog.getExistingDirectory(
-            self,
-            "Select Messenger Folder",
-            dialog_start_path("messenger/input_path"),
-        )
-        if path:
-            self.path_edit.setText(path)
-            remember_text("messenger/input_path", path)
+    def refresh_source(self) -> None:
+        """Pick up changed source settings; a new path is used at the next Load."""
+        self.source_bar.refresh()
+        timezone = source_timezone("messenger")
+        if timezone != self.timezone:
+            self.timezone = timezone
+            if self.messages:
+                self.refresh_messages()
 
     def load_chat(self) -> None:
-        raw_path = self.path_edit.text().strip()
-        input_path: str | None = raw_path or None
+        """List the chats at the path in the source settings, with a dialog if that fails."""
+        input_path = source_path("messenger")
+        if not input_path:
+            QMessageBox.warning(
+                self, "Missing input", "Set a Messenger file or folder in Source settings… first."
+            )
+            return
 
         try:
             self.available_threads = messenger.discover_threads(input_path)
@@ -173,8 +144,7 @@ class MessengerTab(QWidget):
             QMessageBox.critical(self, "Load failed", str(exc))
             return
 
-        if raw_path:
-            remember_text("messenger/input_path", raw_path)
+        self.loaded_path = input_path
 
         self.thread_list.clear()
         self.thread_signatures = []
@@ -201,14 +171,12 @@ class MessengerTab(QWidget):
         if row < 0 or row >= len(self.thread_signatures):
             return
 
-        raw_path = self.path_edit.text().strip()
-        input_path: str | None = raw_path or None
         signature = self.thread_signatures[row]
 
         try:
             self.messages, self.participants, self.paths = (
                 messenger.load_exports(
-                    input_path,
+                    self.loaded_path,
                     target_signature=signature,
                 )
             )
@@ -230,7 +198,7 @@ class MessengerTab(QWidget):
         try:
             return messenger.parse_from_date(
                 iso_date(self.from_date),
-                self.timezone_edit.text().strip() or DEFAULT_TIMEZONE,
+                self.timezone,
             )
         except Exception:
             return None
@@ -240,7 +208,7 @@ class MessengerTab(QWidget):
         return search.filter_messages_text(
             filtered,
             self.filter_edit.text(),
-            self.timezone_edit.text().strip() or DEFAULT_TIMEZONE,
+            self.timezone,
         )
 
     def refresh_messages(self) -> None:
@@ -252,7 +220,7 @@ class MessengerTab(QWidget):
                 self.status_label.setText("No chat loaded.")
             return
 
-        timezone_name = self.timezone_edit.text().strip() or DEFAULT_TIMEZONE
+        timezone_name = self.timezone
         filtered = self.filtered_messages()
         limit = self.render_limit.value()
         if self.show_latest.isChecked():
