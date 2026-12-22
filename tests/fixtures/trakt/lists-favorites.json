@@ -1,0 +1,20 @@
+[
+ {
+  "type": "movie",
+  "rank": 1,
+  "id": 3,
+  "listed_at": "2026-02-15T09:00:00.000Z",
+  "notes": null,
+  "my_rating": null,
+  "movie": {
+   "title": "Example Heist",
+   "year": 2015,
+   "ids": {
+    "trakt": 11,
+    "slug": "example-heist",
+    "imdb": "tt0000011",
+    "tmdb": 11
+   }
+  }
+ }
+]
