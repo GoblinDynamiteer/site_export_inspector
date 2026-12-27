@@ -1,0 +1,117 @@
+== status
+4/4
+
+== table
+Game | Hours | Released | Metascore | User score | SteamDB rating | Reviews
+Example Quest | 12.5 h | 2015-03-10 | 81 | 90 | 86 | 1200
+Sample Puzzler, Deluxe | 18 min | 2020-11-02 | - | 75 | 71 | 40
+Example Quest | - | - | - | - | - | -
+Test Racer 2042 | - | 2009-06-01 | 64 | 55 | 56 | 310
+
+== detail 0
+Game: Example Quest
+Hours: 12.5 h
+Released: 2015-03-10
+Metascore: 81
+User score: 90 (1200 reviews)
+Wilson score: 88
+SteamDB rating: 86
+Steam: https://store.steampowered.com/app/1001/
+
+Platforms: Windows, macOS
+
+Features: single-player, steam cloud
+
+Accessibility: save anytime
+
+Languages: english, swedish
+
+Tags: action
+
+== detail 1
+Game: Sample Puzzler, Deluxe
+Hours: 18 min
+Released: 2020-11-02
+Metascore: -
+User score: 75 (40 reviews)
+Wilson score: 70
+SteamDB rating: 71
+Steam: https://store.steampowered.com/app/1002/
+
+Platforms: Windows, Linux, Steam Deck
+
+Features: co-op, single-player
+
+Languages: english
+
+Tags: co-op, puzzle, sample, with comma
+
+== detail 2
+Game: Example Quest
+Hours: -
+Released: -
+Metascore: -
+User score: -
+Wilson score: -
+SteamDB rating: -
+Steam: https://store.steampowered.com/app/1003/
+
+Platforms: Windows
+
+Languages: english
+
+== detail 3
+Game: Test Racer 2042
+Hours: -
+Released: 2009-06-01
+Metascore: 64
+User score: 55 (310 reviews)
+Wilson score: 54
+SteamDB rating: 56
+Steam: https://store.steampowered.com/app/1004/
+
+Platforms: Windows
+
+Features: early access
+
+VR: vr any, vr supported
+
+Accessibility: subtitle options
+
+Languages: english
+
+Tags: early access
+
+== platforms choices
+All platforms
+Linux (1)
+macOS (1)
+Steam Deck (1)
+Windows (4)
+
+== features choices
+All features
+co-op (1)
+early access (1)
+single-player (2)
+steam cloud (1)
+
+== tags choices
+All tags
+action (1)
+co-op (1)
+early access (1)
+puzzle (1)
+sample, with comma (1)
+
+== not played
+Game | Hours | Released | Metascore | User score | SteamDB rating | Reviews
+Example Quest | - | - | - | - | - | -
+Test Racer 2042 | - | 2009-06-01 | 64 | 55 | 56 | 310
+
+== not played 'quest' status
+1/4
+
+== not played 'quest'
+Game | Hours | Released | Metascore | User score | SteamDB rating | Reviews
+Example Quest | - | - | - | - | - | -

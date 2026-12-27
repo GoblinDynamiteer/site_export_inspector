@@ -37,7 +37,7 @@ def test_sources_are_on_by_default_and_remembered(qt_app) -> None:
 def test_disabled_source_has_no_tab_and_is_not_created(qt_app) -> None:
     sources.save_enabled("runkeeper", False)
     window = MainWindow()
-    assert titles(window) == ["Messenger", "Google Mail", "Untappd", "Trakt"]
+    assert titles(window) == ["Messenger", "Google Mail", "Untappd", "Trakt", "Steam"]
     assert "runkeeper" not in window.source_tabs
 
 
@@ -51,12 +51,12 @@ def test_toggling_keeps_order_loaded_data_and_current_tab(window) -> None:
     sources.save_enabled("untappd", False)
     sources.save_enabled("google_mail", False)
     window.refresh_sources()
-    assert titles(window) == ["Messenger", "Runkeeper", "Trakt"]
+    assert titles(window) == ["Messenger", "Runkeeper", "Trakt", "Steam"]
     assert window.tabs.currentWidget() is window.source_tabs["runkeeper"]
 
     sources.save_enabled_sources(source.key for source in sources.SOURCES)
     window.refresh_sources()
-    assert titles(window) == ["Messenger", "Google Mail", "Untappd", "Runkeeper", "Trakt"]
+    assert titles(window) == ["Messenger", "Google Mail", "Untappd", "Runkeeper", "Trakt", "Steam"]
     assert window.source_tabs["untappd"] is untappd_tab
     assert untappd_tab.status_label.text() == status != "0/0"
 
@@ -117,7 +117,7 @@ def test_list_checkbox_and_page_checkbox_follow_each_other(window) -> None:
     page.enabled.setChecked(False)
     assert "Untappd" in titles(window)
     dialog.apply()
-    assert titles(window) == ["Messenger", "Google Mail", "Runkeeper", "Trakt"]
+    assert titles(window) == ["Messenger", "Google Mail", "Runkeeper", "Trakt", "Steam"]
 
 
 def test_unknown_timezone_is_refused(window, monkeypatch) -> None:

@@ -35,12 +35,13 @@ class Row:
 
 
 class RowFilterProxy(QSortFilterProxyModel):
-    """Filters on every word of the query and sorts on SORT_ROLE."""
+    """Filters on every word of the query and on `accepted`, and sorts on SORT_ROLE."""
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
         self.rows: list[Row] = []
         self.query = ""
+        self.accepted: set[int] | None = None
         self.setSortRole(SORT_ROLE)
 
     def set_query(self, query: str) -> None:
@@ -49,7 +50,15 @@ class RowFilterProxy(QSortFilterProxyModel):
         self.query = query
         self.endFilterChange(QSortFilterProxyModel.Direction.Rows)
 
+    def set_accepted(self, accepted: set[int] | None) -> None:
+        """Keep only the rows at these positions in ``rows``; None keeps all."""
+        self.beginFilterChange()
+        self.accepted = accepted
+        self.endFilterChange(QSortFilterProxyModel.Direction.Rows)
+
     def filterAcceptsRow(self, source_row: int, _source_parent: QModelIndex) -> bool:
+        if self.accepted is not None and source_row not in self.accepted:
+            return False
         return matches_query(self.rows[source_row].search_blob, self.query)
 
 
@@ -89,9 +98,9 @@ class TableView(QWidget):
         use_detail_font(self.detail_text)
 
         filter_box = QGroupBox("Filter")
-        filter_layout = QHBoxLayout(filter_box)
-        filter_layout.addWidget(self.filter_edit)
-        filter_layout.addWidget(self.status_label)
+        self.filter_layout = QHBoxLayout(filter_box)
+        self.filter_layout.addWidget(self.filter_edit, 1)
+        self.filter_layout.addWidget(self.status_label)
         table_box = QGroupBox(name)
         QVBoxLayout(table_box).addWidget(self.table)
         detail_box = QGroupBox("Details")
@@ -100,6 +109,15 @@ class TableView(QWidget):
         layout.addWidget(filter_box)
         layout.addWidget(table_box, 2)
         layout.addWidget(detail_box, 1)
+
+    def add_filter(self, widget: QWidget) -> None:
+        """Put a tab's own filter widget after the text filter. See ``set_accepted``."""
+        self.filter_layout.insertWidget(self.filter_layout.count() - 1, widget)
+
+    def set_accepted(self, accepted: set[int] | None) -> None:
+        """Keep only the rows at these positions, along with the text filter; None keeps all."""
+        self.proxy.set_accepted(accepted)
+        self.update_status()
 
     def set_rows(self, rows: list[Row]) -> None:
         """Replace the rows, keeping the filter and the sort order, and select the first."""

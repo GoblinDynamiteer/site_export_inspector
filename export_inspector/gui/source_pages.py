@@ -33,6 +33,7 @@ from export_inspector.gui.common import (
 from export_inspector.gui.sources import SOURCES, Source
 
 CARTO_KEY_URL = "https://carto.com/basemaps/apikey"
+STEAM_EXPORT_URL = "https://www.lorenzostanco.com/lab/steam/"
 
 
 def hint_label(text: str) -> QLabel:
@@ -149,6 +150,15 @@ class SourcePage(QWidget):
                 hint_label(
                     "Trakt can log one viewing twice, such as a check-in and then as watched. "
                     "The first one stays and counts as one play. Its details show the others."
+                )
+            )
+
+        if source.key == "steam":
+            form.addRow(
+                hint_label(
+                    f'Make the file at <a href="{STEAM_EXPORT_URL}">{STEAM_EXPORT_URL}</a> with '
+                    "Export to CSV. It holds only the games shown there, so clear the site's "
+                    "filters first to get the whole library."
                 )
             )
 

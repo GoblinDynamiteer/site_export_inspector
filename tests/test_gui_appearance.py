@@ -109,6 +109,7 @@ def test_settings_dialog_apply_saves_and_applies(app) -> None:
         "Untappd",
         "Runkeeper",
         "Trakt",
+        "Steam",
     ]
 
     dialog.scale_slider.setValue(130)
