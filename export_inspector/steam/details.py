@@ -1,4 +1,4 @@
-"""The detail text of a Steam game, shared by the CLI and the GUI."""
+"""The detail text of a Steam game, and what the GUI shares with it."""
 
 from __future__ import annotations
 
@@ -15,6 +15,11 @@ GROUP_TITLES = {
 }
 
 
+def store_url(game: Game) -> str:
+    """Return the address of the game's page in the Steam store."""
+    return f"https://store.steampowered.com/app/{game.app_id}/"
+
+
 def game_details_text(game: Game) -> str:
     """Return everything the export has about a game."""
     reviews = "" if game.userscore_count is None else f" ({game.userscore_count} reviews)"
@@ -27,7 +32,7 @@ def game_details_text(game: Game) -> str:
         f"User score: {format_number(game.userscore)}{reviews}",
         f"Wilson score: {format_number(game.wilsonscore)}",
         f"SteamDB rating: {format_number(game.sdbrating)}",
-        f"Steam: https://store.steampowered.com/app/{game.app_id}/",
+        f"Steam: {store_url(game)}",
     ]
     for group, title in GROUP_TITLES.items():
         flags = getattr(game, group)

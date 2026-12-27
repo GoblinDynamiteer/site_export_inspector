@@ -27,11 +27,26 @@ SORT_ROLE = int(Qt.ItemDataRole.UserRole) + 1
 
 @dataclass(frozen=True)
 class Row:
-    """A table row: ``(text, sort value)`` per column, the text to filter on, and its details."""
+    """A table row: ``(text, sort value)`` per column, the text to filter on, and its details.
+
+    The details are what the view's detail pane shows: text, unless the tab has its own pane.
+    """
 
     cells: list[tuple[str, object]]
     search_blob: str
-    details: Callable[[], str]
+    details: Callable[[], object]
+
+
+class TextDetails(QPlainTextEdit):
+    """The default detail pane: read-only text in the detail font."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setReadOnly(True)
+        use_detail_font(self)
+
+    def show_details(self, text: str) -> None:
+        self.setPlainText(text)
 
 
 class RowFilterProxy(QSortFilterProxyModel):
@@ -66,8 +81,16 @@ class TableView(QWidget):
     """One view of a tab, such as the Trakt history or the Steam games."""
 
     def __init__(
-        self, name: str, headers: list[str], stretch_column: int, sort_column: int, descending: bool
+        self,
+        name: str,
+        headers: list[str],
+        stretch_column: int,
+        sort_column: int,
+        descending: bool,
+        detail_pane: QWidget | None = None,
     ) -> None:
+        """``detail_pane`` replaces the text pane; it needs the methods of ``TextDetails``
+        that this class calls: ``show_details``, ``setPlainText`` (messages) and ``clear``."""
         super().__init__()
         self.name = name
         self.model = QStandardItemModel(0, len(headers), self)
@@ -93,12 +116,13 @@ class TableView(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(stretch_column, QHeaderView.Stretch)
         self.table.selectionModel().currentRowChanged.connect(self.show_details)
 
-        self.detail_text = QPlainTextEdit()
-        self.detail_text.setReadOnly(True)
-        use_detail_font(self.detail_text)
+        self.detail_text = detail_pane or TextDetails()
 
         filter_box = QGroupBox("Filter")
-        self.filter_layout = QHBoxLayout(filter_box)
+        filter_page = QVBoxLayout(filter_box)
+        self.filter_layout = QHBoxLayout()
+        filter_page.addLayout(self.filter_layout)
+        self.filter_page = filter_page
         self.filter_layout.addWidget(self.filter_edit, 1)
         self.filter_layout.addWidget(self.status_label)
         table_box = QGroupBox(name)
@@ -107,17 +131,25 @@ class TableView(QWidget):
         QVBoxLayout(detail_box).addWidget(self.detail_text)
         layout = QVBoxLayout(self)
         layout.addWidget(filter_box)
-        layout.addWidget(table_box, 2)
-        layout.addWidget(detail_box, 1)
+        layout.addWidget(table_box, 2 if detail_pane is None else 3)
+        layout.addWidget(detail_box, 1 if detail_pane is None else 2)
 
     def add_filter(self, widget: QWidget) -> None:
         """Put a tab's own filter widget after the text filter. See ``set_accepted``."""
         self.filter_layout.insertWidget(self.filter_layout.count() - 1, widget)
 
+    def add_filter_row(self, widget: QWidget) -> None:
+        """Put a widget on its own line below the filters."""
+        self.filter_page.addWidget(widget)
+
     def set_accepted(self, accepted: set[int] | None) -> None:
         """Keep only the rows at these positions, along with the text filter; None keeps all."""
         self.proxy.set_accepted(accepted)
         self.update_status()
+        if self.table.currentIndex().isValid():
+            self.table.scrollTo(self.table.currentIndex())
+        elif self.proxy.rowCount():
+            self.table.selectRow(0)
 
     def set_rows(self, rows: list[Row]) -> None:
         """Replace the rows, keeping the filter and the sort order, and select the first."""
@@ -149,4 +181,4 @@ class TableView(QWidget):
             self.detail_text.clear()
             return
         row = self.proxy.rows[self.proxy.mapToSource(current).row()]
-        self.detail_text.setPlainText(row.details())
+        self.detail_text.show_details(row.details())

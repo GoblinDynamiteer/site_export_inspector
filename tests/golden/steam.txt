@@ -9,95 +9,59 @@ Example Quest | - | - | - | - | - | -
 Test Racer 2042 | - | 2009-06-01 | 64 | 55 | 56 | 310
 
 == detail 0
-Game: Example Quest
-Hours: 12.5 h
-Released: 2015-03-10
-Metascore: 81
-User score: 90 (1200 reviews)
-Wilson score: 88
-SteamDB rating: 86
-Steam: https://store.steampowered.com/app/1001/
-
-Platforms: Windows, macOS
-
-Features: single-player, steam cloud
-
+<span style="font-size: x-large; font-weight: bold">Example Quest</span><br>12.5 h played · Released 2015-03-10 · 1200 reviews · <a href="https://store.steampowered.com/app/1001/">Steam page</a>
+Scores: Metascore 81 | User score 90 | Wilson score 88 | SteamDB rating 86
+Platforms: Windows | macOS
+Features: single-player | steam cloud
 Accessibility: save anytime
-
-Languages: english, swedish
-
+Languages: english | swedish
 Tags: action
 
 == detail 1
-Game: Sample Puzzler, Deluxe
-Hours: 18 min
-Released: 2020-11-02
-Metascore: -
-User score: 75 (40 reviews)
-Wilson score: 70
-SteamDB rating: 71
-Steam: https://store.steampowered.com/app/1002/
-
-Platforms: Windows, Linux, Steam Deck
-
-Features: co-op, single-player
-
+<span style="font-size: x-large; font-weight: bold">Sample Puzzler, Deluxe</span><br>18 min played · Released 2020-11-02 · 40 reviews · <a href="https://store.steampowered.com/app/1002/">Steam page</a>
+Scores: (Metascore -) | User score 75 | Wilson score 70 | SteamDB rating 71
+Platforms: Windows | Linux | Steam Deck
+Features: co-op | single-player
 Languages: english
-
-Tags: co-op, puzzle, sample, with comma
+Tags: co-op | puzzle | sample, with comma
 
 == detail 2
-Game: Example Quest
-Hours: -
-Released: -
-Metascore: -
-User score: -
-Wilson score: -
-SteamDB rating: -
-Steam: https://store.steampowered.com/app/1003/
-
+<span style="font-size: x-large; font-weight: bold">Example Quest</span><br>No hours · No release date · <a href="https://store.steampowered.com/app/1003/">Steam page</a>
+Scores: (Metascore -) | (User score -) | (Wilson score -) | (SteamDB rating -)
 Platforms: Windows
-
 Languages: english
 
 == detail 3
-Game: Test Racer 2042
-Hours: -
-Released: 2009-06-01
-Metascore: 64
-User score: 55 (310 reviews)
-Wilson score: 54
-SteamDB rating: 56
-Steam: https://store.steampowered.com/app/1004/
-
+<span style="font-size: x-large; font-weight: bold">Test Racer 2042</span><br>No hours · Released 2009-06-01 · 310 reviews · <a href="https://store.steampowered.com/app/1004/">Steam page</a>
+Scores: Metascore 64 | User score 55 | Wilson score 54 | SteamDB rating 56
 Platforms: Windows
-
 Features: early access
-
-VR: vr any, vr supported
-
+VR: vr any | vr supported
 Accessibility: subtitle options
-
 Languages: english
-
 Tags: early access
 
 == platforms choices
-All platforms
+Platform…
 Linux (1)
 macOS (1)
 Steam Deck (1)
 Windows (4)
 
 == features choices
-All features
+Feature…
 co-op (1)
 early access (1)
 single-player (2)
 steam cloud (1)
 
+== languages choices
+Language…
+english (4)
+swedish (1)
+
 == tags choices
-All tags
+Tag…
 action (1)
 co-op (1)
 early access (1)
