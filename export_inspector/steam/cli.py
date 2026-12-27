@@ -7,7 +7,12 @@ from difflib import get_close_matches
 from pathlib import Path
 
 from export_inspector.steam.details import game_details_text
-from export_inspector.steam.formatting import format_flag, format_hours, format_number
+from export_inspector.steam.formatting import (
+    SCORE_TITLES,
+    format_flag,
+    format_hours,
+    format_number,
+)
 from export_inspector.steam.loader import load_library
 from export_inspector.steam.models import Library
 from export_inspector.steam.search import SORTS, find_games, search_games, sort_games
@@ -57,6 +62,10 @@ def parse_args() -> argparse.Namespace:
             action="append",
             default=[],
             help=f"Only games with this {option}. Repeat it to require several.",
+        )
+    for score, title in SCORE_TITLES.items():
+        search.add_argument(
+            f"--min-{score}", type=positive_int, metavar="N", help=f"{title} of at least N."
         )
     search.add_argument("--sort", choices=tuple(SORTS), default="name", help="Sort order.")
     search.add_argument(
@@ -112,7 +121,12 @@ def run_search(library: Library, args: argparse.Namespace) -> None:
         group: [flag_name(library, option, value) for value in getattr(args, option)]
         for option, group in FLAG_OPTIONS.items()
     }
-    found = [game for _, game in search_games(library, args.query, args.played, flags)]
+    minimums = {
+        score: lowest
+        for score in SCORE_TITLES
+        if (lowest := getattr(args, f"min_{score}")) is not None
+    }
+    found = [game for _, game in search_games(library, args.query, args.played, flags, minimums)]
     for game in sort_games(found, args.sort)[: args.limit]:
         print(
             f"[{game.app_id}] {game.name}  {format_hours(game.hours)}"

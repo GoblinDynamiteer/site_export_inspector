@@ -2,32 +2,110 @@
 
 from __future__ import annotations
 
-from functools import partial
 from pathlib import Path
 
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QComboBox, QMessageBox, QVBoxLayout, QWidget
 
+from export_inspector.gui.chips import Chip, FlowLayout, clear_layout
 from export_inspector.gui.sources import SourceBar, source_path
+from export_inspector.gui.steam.details import Filter, GameDetails
 from export_inspector.gui.table_view import Row, TableView
-from export_inspector.steam.details import game_details_text
-from export_inspector.steam.formatting import format_flag, format_hours, format_number
+from export_inspector.steam.formatting import (
+    SCORE_TITLES,
+    format_flag,
+    format_hours,
+    format_number,
+)
 from export_inspector.steam.loader import load_library
-from export_inspector.steam.models import Game, Library
+from export_inspector.steam.models import GROUPS, Game, Library
 from export_inspector.steam.search import search_games
 
 HEADERS = [
     "Game", "Hours", "Released", "Metascore", "User score", "SteamDB rating", "Reviews",
 ]
-FLAG_FILTERS = {"platforms": "All platforms", "features": "All features", "tags": "All tags"}
+FLAG_PICKERS = {
+    "platforms": "Platform…",
+    "features": "Feature…",
+    "languages": "Language…",
+    "tags": "Tag…",
+}
 
 
-def filter_combo() -> QComboBox:
-    """Return a combo box that a long name doesn't make wider than the window allows."""
-    combo = QComboBox()
+def compact(combo: QComboBox) -> QComboBox:
+    """Keep a long name from making the combo box, and so the window, wider."""
     combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-    combo.setMinimumContentsLength(16)
+    combo.setMinimumContentsLength(12)
     combo.setMaxVisibleItems(25)
     return combo
+
+
+class FlagPicker(QComboBox):
+    """Adds a filter for the chosen name, then shows its title again."""
+
+    picked = Signal(object)
+
+    def __init__(self, group: str) -> None:
+        super().__init__()
+        self.group = group
+        compact(self)
+        self.set_names({})
+        self.activated.connect(self.pick)
+
+    def set_names(self, counts: dict[str, int]) -> None:
+        """List the names with their number of games."""
+        self.clear()
+        self.addItem(FLAG_PICKERS[self.group])
+        for name, count in sorted(counts.items()):
+            self.addItem(f"{format_flag(self.group, name)} ({count})", name)
+
+    def pick(self, index: int) -> None:
+        name = self.itemData(index)
+        self.setCurrentIndex(0)
+        if name:
+            self.picked.emit((self.group, name))
+
+    def wheelEvent(self, event) -> None:
+        event.ignore()  # Scrolling past would add filters.
+
+    def keyPressEvent(self, event) -> None:
+        # Likewise for keys that change a closed combo box: open the list first.
+        if event.key() in (Qt.Key_Up, Qt.Key_Down) or event.text().strip():
+            self.showPopup()
+        else:
+            super().keyPressEvent(event)
+
+
+class ActiveFilters(QWidget):
+    """The filters that are on, as chips that remove them. Hidden when there are none."""
+
+    removed = Signal(object)
+    cleared = Signal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.flow = FlowLayout(self)
+        self.show_filters([])
+
+    def show_filters(self, filters: list[Filter]) -> None:
+        clear_layout(self.flow)
+        for item in filters:
+            chip = Chip(f"{filter_text(item)}  ✕", True)
+            chip.setToolTip("Remove this filter")
+            chip.clicked.connect(lambda _checked, chosen=item: self.removed.emit(chosen))
+            self.flow.addWidget(chip)
+        if len(filters) > 1:
+            clear = Chip("Clear all")
+            clear.clicked.connect(lambda: self.cleared.emit())
+            self.flow.addWidget(clear)
+        self.setVisible(bool(filters))
+
+
+def filter_text(item: Filter) -> str:
+    field, value = item
+    if field in SCORE_TITLES:
+        return f"{SCORE_TITLES[field]} ≥ {value}"
+    return format_flag(field, value)
 
 
 def number_cell(value: int | None) -> tuple[str, object]:
@@ -46,7 +124,7 @@ def game_row(game: Game) -> Row:
             number_cell(game.userscore_count),
         ],
         game.name,
-        partial(game_details_text, game),
+        lambda: game,
     )
 
 
@@ -56,19 +134,27 @@ class SteamTab(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.library = Library()
+        self.filters: list[Filter] = []
         self.source_bar = SourceBar("steam")
         self.source_bar.load_requested.connect(self.load_export)
-        self.games = TableView("Games", HEADERS, 0, 1, True)
+        self.details = GameDetails()
+        self.details.filter_toggled.connect(self.toggle_filter)
+        self.games = TableView("Games", HEADERS, 0, 1, True, self.details)
 
-        self.played = filter_combo()
+        self.played = compact(QComboBox())
         for text, played in (("All games", None), ("Played", True), ("Not played", False)):
             self.played.addItem(text, played)
         self.played.setToolTip("Not played: the export has no hours for the game")
-        self.flag_combos = {group: filter_combo() for group in FLAG_FILTERS}
-        for combo in (self.played, *self.flag_combos.values()):
-            self.games.add_filter(combo)
-            combo.currentIndexChanged.connect(self.apply_filters)
-        self.fill_flag_combos()
+        self.played.currentIndexChanged.connect(self.apply_filters)
+        self.games.add_filter(self.played)
+        self.pickers = {group: FlagPicker(group) for group in FLAG_PICKERS}
+        for picker in self.pickers.values():
+            picker.picked.connect(self.add_filter)
+            self.games.add_filter(picker)
+        self.active_filters = ActiveFilters()
+        self.active_filters.removed.connect(self.toggle_filter)
+        self.active_filters.cleared.connect(self.clear_filters)
+        self.games.add_filter_row(self.active_filters)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 18, 18, 18)
@@ -93,32 +179,52 @@ class SteamTab(QWidget):
         except (Exception, SystemExit) as exc:
             QMessageBox.critical(self, "Load failed", str(exc))
             return
-        self.fill_flag_combos()
-        self.games.set_accepted(self.accepted_rows())
+        counts = {group: self.library.counts(group) for group in GROUPS}
+        for group, picker in self.pickers.items():
+            picker.set_names(counts[group])
+        # A filter on a name that is gone could never match.
+        self.filters = [
+            (field, value)
+            for field, value in self.filters
+            if field in SCORE_TITLES or value in counts[field]
+        ]
+        self.games.set_rows([])
+        self.apply_filters()
         self.games.set_rows([game_row(game) for game in self.library.games])
 
-    def fill_flag_combos(self) -> None:
-        """List the names in the library with their number of games, keeping the choices."""
-        for group, all_text in FLAG_FILTERS.items():
-            combo = self.flag_combos[group]
-            chosen = combo.currentData()
-            combo.blockSignals(True)
-            combo.clear()
-            combo.addItem(all_text, None)
-            for name, count in sorted(self.library.counts(group).items()):
-                combo.addItem(f"{format_flag(group, name)} ({count})", name)
-            combo.setCurrentIndex(max(0, combo.findData(chosen)) if chosen else 0)
-            combo.blockSignals(False)
+    def add_filter(self, item: Filter) -> None:
+        """Turn a filter on. A score has one lowest value, so a new one replaces it."""
+        if item not in self.filters:
+            if item[0] in SCORE_TITLES:
+                self.filters = [other for other in self.filters if other[0] != item[0]]
+            self.filters.append(item)
+            self.apply_filters()
 
-    def accepted_rows(self) -> set[int]:
-        """Return the positions of the games that match the combo boxes."""
-        flags = {
-            group: [combo.currentData()]
-            for group, combo in self.flag_combos.items()
-            if combo.currentData()
-        }
-        found = search_games(self.library, played=self.played.currentData(), flags=flags)
-        return {position for position, _game in found}
+    def toggle_filter(self, item: Filter) -> None:
+        """Turn a filter on, or off if it is on."""
+        if item in self.filters:
+            self.filters.remove(item)
+            self.apply_filters()
+        else:
+            self.add_filter(item)
+
+    def clear_filters(self) -> None:
+        """Remove the chip filters; the name and played filters stay."""
+        self.filters = []
+        self.apply_filters()
 
     def apply_filters(self) -> None:
-        self.games.set_accepted(self.accepted_rows())
+        """Show the games that match, and the filters that are on."""
+        flags: dict[str, list[str]] = {}
+        minimums: dict[str, int] = {}
+        for field, value in self.filters:
+            if field in SCORE_TITLES:
+                minimums[field] = value
+            else:
+                flags.setdefault(field, []).append(value)
+        found = search_games(
+            self.library, played=self.played.currentData(), flags=flags, minimums=minimums
+        )
+        self.active_filters.show_filters(self.filters)
+        self.details.set_active(set(self.filters))
+        self.games.set_accepted({position for position, _game in found})

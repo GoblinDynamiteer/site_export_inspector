@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+# The scores of a game by field, 0-100.
+SCORE_TITLES = {
+    "metascore": "Metascore",
+    "userscore": "User score",
+    "wilsonscore": "Wilson score",
+    "sdbrating": "SteamDB rating",
+}
 PLATFORM_NAMES = {
     "win": "Windows",
     "mac": "macOS",

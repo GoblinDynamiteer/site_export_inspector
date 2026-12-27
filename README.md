@@ -240,6 +240,13 @@ uv run steam-export search ~/Downloads/steam-library.csv "quest" --sort hours
 uv run steam-export search ~/Downloads/steam-library.csv --unplayed --tag puzzle --platform linux
 ```
 
+Filter on scores with `--min-metascore`, `--min-userscore`, `--min-wilsonscore`, or
+`--min-sdbrating`:
+
+```bash
+uv run steam-export search ~/Downloads/steam-library.csv --unplayed --min-metascore 85
+```
+
 Show one game by its app ID from the search results, or by name:
 
 ```bash
@@ -316,7 +323,8 @@ inspect details, preview photos, and browse aggregate views for beers,
 breweries, and venues. The Trakt tab shows the watched history, movies, shows
 with their watched episodes, and lists. The Steam tab shows the games with hours,
 scores, and release dates, and filters them by name, played or not, platform,
-feature, and tag.
+feature, language, and tag. Click a score, tag, or any other chip in a game's details to
+filter on it too; a score shows the games with that score or higher.
 
 ### Untappd Check-ins
 

@@ -13,6 +13,7 @@ import json
 import shutil
 import sys
 import zipfile
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -21,6 +22,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
 
 from export_inspector import google_mail
 from export_inspector.gui import common, sources
+from export_inspector.gui.chips import Chip
 from export_inspector.gui.main_window import MainWindow
 from tests.gui_snapshot import FIXTURES, Snapshot, each_row_detail
 
@@ -308,24 +310,50 @@ def test_trakt_tab_loads_all_views(window, make_snapshot) -> None:
 
 
 def choose(combo, text: str) -> None:
+    """Pick an entry like a user, who also triggers ``activated``."""
     index = combo.findText(text)
     assert index >= 0, [combo.itemText(i) for i in range(combo.count())]
     combo.setCurrentIndex(index)
+    combo.activated.emit(index)
 
 
-def test_steam_tab_loads_and_filters_games(window, make_snapshot) -> None:
-    steam_tab = tab(window, "Steam")
+def chips(widget) -> list[Chip]:
+    """Return the chips in layout order; replaced ones wait for deletion and are hidden."""
+    return [chip for chip in widget.findChildren(Chip) if not chip.isHidden()]
+
+
+def game_details(details) -> str:
+    """Return a game's details as text: the heading's HTML, then the titles and chips."""
+    lines = [details.heading.text()]
+    for row in range(details.rows.rowCount()):
+        cell = details.rows.itemAtPosition(row, 0)
+        if cell is not None:
+            names = [
+                f"({chip.label})" if not chip.isEnabled() else chip.label
+                for chip in chips(details.rows.itemAtPosition(row, 1).widget())
+            ]
+            lines.append(f"{cell.widget().text()}: {' | '.join(names)}")
+    return "\n".join(lines)
+
+
+@pytest.fixture
+def steam_tab(window):
+    widget = tab(window, "Steam")
+    sources.save_source_path("steam", str(FIXTURES / "steam" / "library.csv"))
+    widget.load_export()
+    return widget
+
+
+def test_steam_tab_loads_and_filters_games(steam_tab, make_snapshot) -> None:
     games = steam_tab.games
     snapshot = make_snapshot("steam")
-
-    sources.save_source_path("steam", str(FIXTURES / "steam" / "library.csv"))
-    steam_tab.load_export()
     snapshot.add("status", games.status_label.text())
     snapshot.add_table("table", games.table)
-    for row, text in enumerate(each_row_detail(games.table, games.detail_text)):
-        snapshot.add(f"detail {row}", text)
-    for group, combo in steam_tab.flag_combos.items():
-        names = [combo.itemText(index) for index in range(combo.count())]
+    for row in range(games.proxy.rowCount()):
+        games.table.selectRow(row)
+        snapshot.add(f"detail {row}", game_details(steam_tab.details))
+    for group, picker in steam_tab.pickers.items():
+        names = [picker.itemText(index) for index in range(picker.count())]
         snapshot.add(f"{group} choices", "\n".join(names))
     choose(steam_tab.played, "Not played")
     snapshot.add_table("not played", games.table)
@@ -334,30 +362,87 @@ def test_steam_tab_loads_and_filters_games(window, make_snapshot) -> None:
     snapshot.add_table("not played 'quest'", games.table)
     snapshot.assert_matches()
 
-    games.filter_edit.clear()
-    choose(steam_tab.played, "All games")
-    choose(steam_tab.flag_combos["tags"], "co-op (1)")
-    assert games.status_label.text() == "1/4"
-    choose(steam_tab.flag_combos["platforms"], "macOS (1)")
-    assert games.status_label.text() == "0/4"
-    assert games.detail_text.toPlainText() == ""
+
+def test_steam_detail_chips_toggle_filters(steam_tab) -> None:
+    status = steam_tab.games.status_label
+    details = steam_tab.details
+    assert steam_tab.active_filters.isHidden()
+
+    # The selected game, Example Quest, stays selected because it matches its own chips.
+    details.chips[("languages", "swedish")].click()
+    details.chips[("metascore", 81)].click()
+    assert status.text() == "1/4"
+    assert [chip.label for chip in chips(steam_tab.active_filters)] == [
+        "swedish  ✕", "Metascore ≥ 81  ✕", "Clear all",
+    ]
+    assert details.chips[("metascore", 81)].isChecked()
+
+    details.chips[("languages", "swedish")].click()
+    chips(steam_tab.active_filters)[0].click()
+    assert (status.text(), steam_tab.filters) == ("4/4", [])
+    assert steam_tab.active_filters.isHidden()
+    assert not any(chip.isChecked() for chip in details.chips.values())
 
 
-def test_steam_tab_keeps_filters_that_still_exist_after_a_reload(window, tmp_path) -> None:
-    steam_tab = tab(window, "Steam")
-    sources.save_source_path("steam", str(FIXTURES / "steam" / "library.csv"))
-    steam_tab.load_export()
-    choose(steam_tab.flag_combos["tags"], "action (1)")
-    choose(steam_tab.flag_combos["platforms"], "Linux (1)")
+def test_steam_details_reuse_their_rows(steam_tab) -> None:
+    table = steam_tab.games.table
+    for _ in range(5):
+        for row in range(4):
+            table.selectRow(row)
+    # Scores and at most the six groups; Qt counts one row for an empty grid.
+    assert steam_tab.details.rows.rowCount() <= 8
+
+
+def test_steam_chips_wrap_without_being_cut_off(window, steam_tab) -> None:
+    window.resize(1100, 800)
+    window.tabs.setCurrentWidget(steam_tab)
+    window.show()
+    QApplication.processEvents()
+    game = replace(steam_tab.library.games[0], tags=tuple(f"example tag {n}" for n in range(40)))
+    steam_tab.details.show_details(game)  # without running the event loop, so no flicker
+    tags = [steam_tab.details.chips[("tags", name)] for name in game.tags]
+    assert len({chip.y() for chip in tags}) > 1
+    for chip in steam_tab.details.chips.values():
+        assert chip.parentWidget().rect().contains(chip.geometry())
+
+
+def test_steam_score_filter_is_a_minimum_and_there_is_one_per_score(steam_tab) -> None:
+    status = steam_tab.games.status_label
+    steam_tab.add_filter(("userscore", 75))
+    assert status.text() == "2/4"
+    steam_tab.add_filter(("userscore", 55))
+    assert (status.text(), steam_tab.filters) == ("3/4", [("userscore", 55)])
+
+
+def test_steam_pickers_add_filters_and_an_empty_result_recovers(steam_tab) -> None:
+    status = steam_tab.games.status_label
+    choose(steam_tab.pickers["tags"], "co-op (1)")
+    assert steam_tab.pickers["tags"].currentText() == "Tag…"
+    assert status.text() == "1/4"
+    assert "Sample Puzzler, Deluxe" in steam_tab.details.heading.text()
+    # The same name as a feature is another filter.
+    assert steam_tab.details.chips[("tags", "co-op")].isChecked()
+    assert not steam_tab.details.chips[("features", "co-op")].isChecked()
+
+    choose(steam_tab.pickers["platforms"], "macOS (1)")
+    assert status.text() == "0/4"
+    assert steam_tab.details.heading.text() == ""
+    chips(steam_tab.active_filters)[-1].click()
+    assert status.text() == "4/4"
+    assert steam_tab.details.heading.text()
+
+
+def test_steam_tab_keeps_filters_that_still_exist_after_a_reload(steam_tab, tmp_path) -> None:
+    choose(steam_tab.pickers["tags"], "action (1)")
+    choose(steam_tab.pickers["platforms"], "Linux (1)")
 
     path = tmp_path / "library.csv"
     path.write_text("game,id,win,english,action\nOne,1,x,x,x\nTwo,2,x,x,\n", encoding="utf-8")
     sources.save_source_path("steam", str(path))
     steam_tab.load_export()
-    assert steam_tab.flag_combos["tags"].currentText() == "action (1)"
-    assert steam_tab.flag_combos["platforms"].currentText() == "All platforms"
+    assert steam_tab.filters == [("tags", "action")]
     assert steam_tab.games.status_label.text() == "1/2"
-    assert steam_tab.games.detail_text.toPlainText().startswith("Game: One\n")
+    assert ">One<" in steam_tab.details.heading.text()
 
 
 @pytest.mark.parametrize(

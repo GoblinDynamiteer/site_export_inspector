@@ -120,6 +120,8 @@ def test_search_filters(library) -> None:
     assert ids(played=True) == ["1001", "1002"]
     assert ids(flags={"tags": ["co-op", "puzzle"], "platforms": ["linux"]}) == ["1002"]
     assert ids(flags={"tags": ["co-op", "action"]}) == []
+    assert ids(minimums={"userscore": 75}) == ["1001", "1002"]
+    assert ids(minimums={"userscore": 75, "metascore": 1}) == ["1001"]
 
 
 @pytest.mark.parametrize(
@@ -158,6 +160,7 @@ def test_cli_info(module) -> None:
         (["search", "--unplayed"], "Showing 2 of 2"),
         (["search", "--platform", "Steam Deck", "--tag", "puzzle"], "Showing 1 of 1"),
         (["search", "--platform", "windows"], "Showing 4 of 4"),
+        (["search", "--min-metascore", "64", "--min-userscore", "60"], "Showing 1 of 1"),
         (["show", "1004"], "Steam: https://store.steampowered.com/app/1004/"),
         (["show", "puzzler"], "Hours: 18 min"),
         (["show", "example quest"], "2 games match. Use an app ID:\n  [1001] Example Quest"),
