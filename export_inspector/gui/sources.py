@@ -93,6 +93,15 @@ SOURCES = (
         "ZIP Files (*.zip)",
         "Browse Folder…",
     ),
+    Source(
+        "steam",
+        "Steam",
+        "Games and hours, as CSV",
+        "Steam library CSV",
+        "Browse…",
+        "CSV Files (*.csv)",
+        has_timezone=False,
+    ),
 )
 
 

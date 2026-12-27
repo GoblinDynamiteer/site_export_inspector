@@ -24,7 +24,7 @@ from export_inspector.gui import common, sources
 from export_inspector.gui.main_window import MainWindow
 from tests.gui_snapshot import FIXTURES, Snapshot, each_row_detail
 
-TAB_TITLES = ["Messenger", "Google Mail", "Untappd", "Runkeeper", "Trakt"]
+TAB_TITLES = ["Messenger", "Google Mail", "Untappd", "Runkeeper", "Trakt", "Steam"]
 
 SECOND_GPX = """<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="export-inspector-test" xmlns="http://www.topografix.com/GPX/1/1">
@@ -307,6 +307,59 @@ def test_trakt_tab_loads_all_views(window, make_snapshot) -> None:
     assert "Watched: 2026-03-01 23:30" in trakt_tab.history.detail_text.toPlainText()
 
 
+def choose(combo, text: str) -> None:
+    index = combo.findText(text)
+    assert index >= 0, [combo.itemText(i) for i in range(combo.count())]
+    combo.setCurrentIndex(index)
+
+
+def test_steam_tab_loads_and_filters_games(window, make_snapshot) -> None:
+    steam_tab = tab(window, "Steam")
+    games = steam_tab.games
+    snapshot = make_snapshot("steam")
+
+    sources.save_source_path("steam", str(FIXTURES / "steam" / "library.csv"))
+    steam_tab.load_export()
+    snapshot.add("status", games.status_label.text())
+    snapshot.add_table("table", games.table)
+    for row, text in enumerate(each_row_detail(games.table, games.detail_text)):
+        snapshot.add(f"detail {row}", text)
+    for group, combo in steam_tab.flag_combos.items():
+        names = [combo.itemText(index) for index in range(combo.count())]
+        snapshot.add(f"{group} choices", "\n".join(names))
+    choose(steam_tab.played, "Not played")
+    snapshot.add_table("not played", games.table)
+    games.filter_edit.setText("quest")
+    snapshot.add("not played 'quest' status", games.status_label.text())
+    snapshot.add_table("not played 'quest'", games.table)
+    snapshot.assert_matches()
+
+    games.filter_edit.clear()
+    choose(steam_tab.played, "All games")
+    choose(steam_tab.flag_combos["tags"], "co-op (1)")
+    assert games.status_label.text() == "1/4"
+    choose(steam_tab.flag_combos["platforms"], "macOS (1)")
+    assert games.status_label.text() == "0/4"
+    assert games.detail_text.toPlainText() == ""
+
+
+def test_steam_tab_keeps_filters_that_still_exist_after_a_reload(window, tmp_path) -> None:
+    steam_tab = tab(window, "Steam")
+    sources.save_source_path("steam", str(FIXTURES / "steam" / "library.csv"))
+    steam_tab.load_export()
+    choose(steam_tab.flag_combos["tags"], "action (1)")
+    choose(steam_tab.flag_combos["platforms"], "Linux (1)")
+
+    path = tmp_path / "library.csv"
+    path.write_text("game,id,win,english,action\nOne,1,x,x,x\nTwo,2,x,x,\n", encoding="utf-8")
+    sources.save_source_path("steam", str(path))
+    steam_tab.load_export()
+    assert steam_tab.flag_combos["tags"].currentText() == "action (1)"
+    assert steam_tab.flag_combos["platforms"].currentText() == "All platforms"
+    assert steam_tab.games.status_label.text() == "1/2"
+    assert steam_tab.games.detail_text.toPlainText().startswith("Game: One\n")
+
+
 @pytest.mark.parametrize(
     ("key", "title", "load"),
     [
@@ -315,6 +368,7 @@ def test_trakt_tab_loads_all_views(window, make_snapshot) -> None:
         ("untappd", "Untappd", "load_export"),
         ("runkeeper", "Runkeeper", "load_export"),
         ("trakt", "Trakt", "load_export"),
+        ("steam", "Steam", "load_export"),
     ],
 )
 def test_loading_a_missing_path_shows_an_error(window, monkeypatch, tmp_path, key, title, load) -> None:
