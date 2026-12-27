@@ -4,15 +4,10 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from export_inspector.matching import matches_query
 from export_inspector.trakt.formatting import format_date, format_item, format_title
 from export_inspector.trakt.models import Export, ListEntry, Play
 from export_inspector.trakt.titles import TitleSummary
-
-
-def matches_query(blob: str, query: str) -> bool:
-    """Return whether the text holds every word of the query, ignoring case."""
-    lowered = blob.lower()
-    return all(term in lowered for term in query.lower().split())
 
 
 def play_search_blob(play: Play, timezone_name: str) -> str:

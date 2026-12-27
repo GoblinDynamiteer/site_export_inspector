@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from export_inspector.matching import matches_query
 from export_inspector.trakt.details import play_details_text, title_details_text
 from export_inspector.trakt.formatting import (
     format_date,
@@ -22,7 +23,6 @@ from export_inspector.trakt.repeats import DEFAULT_MERGE_HOURS, merge_repeats
 from export_inspector.trakt.search import (
     find_titles,
     list_entry_search_blob,
-    matches_query,
     search_plays,
     title_search_blob,
 )
