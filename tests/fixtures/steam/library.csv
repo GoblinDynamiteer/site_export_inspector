@@ -1,0 +1,5 @@
+game,id,hours,last_played,metascore,userscore,wilsonscore,sdbrating,userscore_count,release_date,win,mac,linux,steam deck,co-op,early access,single-player,steam cloud,vr any,vr supported,save anytime,subtitle options,english,swedish,action,co-op,early access,puzzle,"sample, with comma"
+Example Quest,1001,12.5,,81,90,88,86,1200,2015-03-10,x,x,,,,,x,x,,,x,,x,x,x,,,,
+"Sample Puzzler, Deluxe",1002,0.3,,,75,70,71,40,2020-11-02,x,,x,x,x,,x,,,,,,x,,,x,,x,x
+Example Quest,1003,,,,,,,,,x,,,,,,,,,,,,x,,,,,,
+Test Racer 2042,1004,,,64,55,54,56,310,2009-06-01,x,,,,,x,,,x,x,,x,x,,,,x,,
