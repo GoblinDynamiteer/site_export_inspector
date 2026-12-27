@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 
 from export_inspector.gui.appearance import use_detail_font
 from export_inspector.gui.common import line_edit
-from export_inspector.trakt.search import matches_query
+from export_inspector.matching import matches_query
 
 SORT_ROLE = int(Qt.ItemDataRole.UserRole) + 1
 
@@ -54,7 +54,7 @@ class RowFilterProxy(QSortFilterProxyModel):
 
 
 class TableView(QWidget):
-    """One view of the tab, such as the history or the shows."""
+    """One view of a tab, such as the Trakt history or the Steam games."""
 
     def __init__(
         self, name: str, headers: list[str], stretch_column: int, sort_column: int, descending: bool

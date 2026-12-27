@@ -15,7 +15,7 @@ from export_inspector.gui.sources import (
     source_path,
     source_timezone,
 )
-from export_inspector.gui.trakt.view import Row, TableView
+from export_inspector.gui.table_view import Row, TableView
 from export_inspector.trakt import details, formatting, search
 from export_inspector.trakt.loader import load_export
 from export_inspector.trakt.models import Export, ListEntry, Play
