@@ -103,6 +103,19 @@ def test_a_tag_named_as_a_platform_does_not_move_other_tags() -> None:
     assert columns.group_columns(headers) == ["features", "languages", *["tags"] * 4]
 
 
+def test_a_name_that_can_be_a_tag_is_one_when_its_other_group_is_left_out() -> None:
+    headers = ["win", "mac", "co-op", "early access", "puzzle"]
+    assert columns.group_columns(headers) == ["platforms", "platforms", *["tags"] * 3]
+    assert columns.group_columns(["co-op", "puzzle"]) == ["tags", "tags"]
+
+
+def test_semicolon_files_have_decimal_commas_in_the_hours(tmp_path) -> None:
+    path = tmp_path / "library.csv"
+    path.write_text("game;id;hours;userscore_count\nOne;1;1,125;1,200\nTwo;2;1.234,5;7\n")
+    games = loader.load_library(path).games
+    assert [(game.hours, game.userscore_count) for game in games] == [(1.125, 1200), (1234.5, 7)]
+
+
 @pytest.mark.parametrize(
     ("text", "number"),
     [

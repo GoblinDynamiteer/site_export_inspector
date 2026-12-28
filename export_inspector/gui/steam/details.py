@@ -41,7 +41,6 @@ class GameDetails(QScrollArea):
         self.active: set[Filter] = set()
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.NoFrame)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
 
         self.heading = QLabel()
         self.heading.setTextFormat(Qt.RichText)
@@ -97,6 +96,7 @@ class GameDetails(QScrollArea):
         flow = FlowLayout(holder)
         for text, item in entries:
             chip = Chip(text, item in self.active)
+            chip.setFont(self.font())
             if item is None:
                 chip.setEnabled(False)
             else:
@@ -110,6 +110,7 @@ class GameDetails(QScrollArea):
             flow.addWidget(chip)
             chip.show()
         label = QLabel(title)
+        label.setFont(self.font())
         label.setContentsMargins(0, 4, 0, 0)
         # Not rowCount(), which never shrinks.
         row = self.rows.count() // 2
@@ -117,6 +118,14 @@ class GameDetails(QScrollArea):
         self.rows.addWidget(holder, row, 1)
         label.show()
         holder.show()
+
+    def changeEvent(self, event: QEvent) -> None:
+        """Pass the font on: under a theme's style sheet the children don't inherit it."""
+        super().changeEvent(event)
+        if event.type() == QEvent.FontChange and self.widget() is not None:
+            page = self.widget()
+            for child in (*page.findChildren(QLabel), *page.findChildren(Chip)):
+                child.setFont(self.font())
 
     def set_active(self, active: set[Filter]) -> None:
         """Check the chips of the filters that are on."""
