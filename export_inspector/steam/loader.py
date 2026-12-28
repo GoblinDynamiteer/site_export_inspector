@@ -16,16 +16,19 @@ INT_COLUMNS = ("metascore", "userscore", "wilsonscore", "sdbrating", "userscore_
 VALUE_COLUMNS = {*TEXT_COLUMNS, *INT_COLUMNS, "hours"}
 
 
-def parse_number(value: str) -> float | None:
+def parse_number(value: str, decimal_comma: bool = False) -> float | None:
     """Return the number in a cell, or None if it has none.
 
     Accepts a decimal comma and thousands separators. A comma before exactly three digits
-    separates thousands (``1,200``), unless the number starts with a zero (``0,125``).
+    separates thousands (``1,200``), unless the number starts with a zero (``0,125``) or
+    ``decimal_comma`` says that a single comma is always a decimal comma.
     """
     if "," in value and "." in value:
         thousands = "," if value.rindex(",") < value.rindex(".") else "."
         value = value.replace(thousands, "")
-    elif re.fullmatch(r"-?[1-9]\d{0,2}(,\d{3})+", value):
+    elif re.fullmatch(r"-?[1-9]\d{0,2}(,\d{3})+", value) and not (
+        decimal_comma and value.count(",") == 1
+    ):
         value = value.replace(",", "")
     try:
         number = float(value.replace(",", "."))
@@ -52,10 +55,13 @@ def load_library(path: Path) -> Library:
     headers = [header.strip().lower() for header in rows[0]] if rows else []
     if not {"game", "id"} <= set(headers):
         raise SystemExit(f"Not a Steam library CSV, it has no game and id columns: {path}")
-    return Library(parse_games(headers, rows[1:]))
+    # Semicolons are for the regions that write decimals with a comma.
+    return Library(parse_games(headers, rows[1:], decimal_comma=delimiter == ";"))
 
 
-def parse_games(headers: list[str], rows: list[list[str]]) -> list[Game]:
+def parse_games(
+    headers: list[str], rows: list[list[str]], decimal_comma: bool = False
+) -> list[Game]:
     # By position, because a feature and a tag can have the same name.
     values = {name: headers.index(name) for name in VALUE_COLUMNS if name in headers}
     flags = [position for position in range(len(headers)) if position not in values.values()]
@@ -75,7 +81,7 @@ def parse_games(headers: list[str], rows: list[list[str]]) -> list[Game]:
         games.append(
             Game(
                 **texts,
-                hours=parse_number(cells.get("hours", "")),
+                hours=parse_number(cells.get("hours", ""), decimal_comma),
                 **{name: None if n is None else round(n) for name, n in numbers.items()},
                 **{group: tuple(found) for group, found in ticked.items()},
             )

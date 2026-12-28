@@ -19,11 +19,15 @@ from types import SimpleNamespace
 import pytest
 from PySide6.QtCore import QElapsedTimer, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
+from PySide6.QtWidgets import QApplication, QFileDialog, QLabel, QMessageBox, QWidget
 
 from export_inspector import google_mail
 from export_inspector.gui import common, sources
-from export_inspector.gui.appearance import AppearanceSettings, apply_appearance
+from export_inspector.gui.appearance import (
+    AppearanceSettings,
+    apply_appearance,
+    save_appearance,
+)
 from export_inspector.gui.chips import Chip
 from export_inspector.gui.main_window import MainWindow
 from tests.gui_snapshot import FIXTURES, Snapshot, each_row_detail
@@ -457,6 +461,58 @@ def test_steam_details_follow_the_detail_text_size(steam_tab) -> None:
         assert chip().sizeHint().height() > before
         steam_tab.details.show_details(steam_tab.library.games[0])  # new chips too
         assert chip().font().pointSize() == 30
+    finally:
+        apply_appearance(AppearanceSettings())
+
+
+@pytest.mark.parametrize("theme_first", [True, False])
+def test_steam_details_follow_the_detail_text_size_with_a_theme(
+    window, steam_tab, theme_first
+) -> None:
+    def sizes() -> set[int]:
+        details = steam_tab.details
+        labels = [label for label in details.widget().findChildren(QLabel) if label.text()]
+        assert labels and details.chips
+        return {widget.font().pointSize() for widget in (*labels, *details.chips.values())}
+
+    window.show()
+    window.tabs.setCurrentWidget(steam_tab)
+    steps = [
+        lambda: window.themes.choose(window.themes.themes()[0]),
+        lambda: apply_appearance(AppearanceSettings(detail_point_size=20)),
+    ]
+    # Choosing a theme applies the saved settings again.
+    save_appearance(AppearanceSettings(detail_point_size=20))
+    try:
+        for step in steps if theme_first else reversed(steps):
+            step()
+            QApplication.processEvents()
+        assert sizes() == {20}
+        steam_tab.details.show_details(steam_tab.library.games[0])
+        QApplication.processEvents()
+        assert sizes() == {20}
+        apply_appearance(AppearanceSettings(detail_point_size=14))
+        QApplication.processEvents()
+        assert sizes() == {14}
+    finally:
+        window.themes.choose(None)
+        save_appearance(AppearanceSettings())
+        apply_appearance(AppearanceSettings())
+
+
+def test_steam_details_scroll_sideways_only_when_a_chip_is_too_wide(window, steam_tab) -> None:
+    window.resize(1000, 700)
+    window.show()
+    window.tabs.setCurrentWidget(steam_tab)
+    QApplication.processEvents()
+    bar = steam_tab.details.horizontalScrollBar()
+    assert bar.maximum() == 0
+    try:
+        apply_appearance(AppearanceSettings(detail_point_size=72))
+        QApplication.processEvents()
+        page = steam_tab.details.widget()
+        assert bar.isVisible()
+        assert bar.maximum() == page.width() - steam_tab.details.viewport().width()
     finally:
         apply_appearance(AppearanceSettings())
 

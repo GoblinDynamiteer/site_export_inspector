@@ -62,7 +62,11 @@ def group_columns(headers: Sequence[str]) -> list[str]:
 
     A name the app doesn't know yet belongs to the group around it, as long as a column
     that can't be a tag follows. After the last such column everything unknown is a tag.
+    A name that can also be a tag needs a column that shows that its other group is there.
     """
+    included = {
+        group for group, known in KNOWN_COLUMNS.items() if not (known - ALSO_TAGS).isdisjoint(headers)
+    }
     last_known = max(
         (
             headers.index(name)
@@ -79,7 +83,7 @@ def group_columns(headers: Sequence[str]) -> list[str]:
         later = (
             index
             for index, group in enumerate(GROUPS)
-            if index >= current and name in KNOWN_COLUMNS.get(group, ())
+            if index >= current and group in included and name in KNOWN_COLUMNS[group]
         )
         found = None if name in seen else next(later, None)
         if found is not None:
