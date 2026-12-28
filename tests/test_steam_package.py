@@ -98,6 +98,23 @@ def test_semicolons_bom_and_missing_columns(tmp_path) -> None:
     assert second == models.Game("2", "App 2", tags=("action",))
 
 
+def test_a_tag_named_as_a_platform_does_not_move_other_tags() -> None:
+    headers = ["single-player", "english", "action", "indie", "steam machine", "zombies"]
+    assert columns.group_columns(headers) == ["features", "languages", *["tags"] * 4]
+
+
+@pytest.mark.parametrize(
+    ("text", "number"),
+    [
+        ("12.5", 12.5), ("12,5", 12.5), ("0,125", 0.125), ("1,200", 1200), ("1,234,567", 1234567),
+        ("1,234.5", 1234.5), ("1.234,5", 1234.5), ("399299", 399299),
+        ("", None), ("-", None), ("nan", None), ("inf", None), ("1e999", None),
+    ],
+)
+def test_parse_number(text, number) -> None:
+    assert loader.parse_number(text) == number
+
+
 def test_unusable_inputs_raise_system_exit(tmp_path) -> None:
     with pytest.raises(SystemExit, match="File not found"):
         loader.load_library(tmp_path / "missing.csv")
@@ -158,6 +175,8 @@ def test_cli_info(module) -> None:
     [
         (["search", "quest", "--limit", "1"], "[1001] Example Quest  12.5 h  released 2015-03-10"),
         (["search", "--unplayed"], "Showing 2 of 2"),
+        (["search", "--unplayed", "quest"], "[1003] Example Quest"),
+        (["search", "--unplayed", "quest"], "Showing 1 of 1"),
         (["search", "--platform", "Steam Deck", "--tag", "puzzle"], "Showing 1 of 1"),
         (["search", "--platform", "windows"], "Showing 4 of 4"),
         (["search", "--min-metascore", "64", "--min-userscore", "60"], "Showing 1 of 1"),
@@ -180,6 +199,9 @@ def test_cli_output(args, expected) -> None:
         (["search", "--tag", "puzle"], "No game has the tag 'puzle'. Did you mean: puzzle?"),
         (["search", "--limit", "0"], "Expected a number from 1"),
         (["search", "--played", "--unplayed"], "not allowed with"),
+        (["search", "quest", "--played", "extra"], "unrecognized arguments: extra"),
+        (["search", "--nope", "quest"], "unrecognized arguments: --nope quest"),
+        (["info", "extra"], "unrecognized arguments: extra"),
     ],
 )
 def test_cli_errors(args, error) -> None:

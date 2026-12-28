@@ -17,11 +17,13 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QElapsedTimer
+from PySide6.QtCore import QElapsedTimer, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
 
 from export_inspector import google_mail
 from export_inspector.gui import common, sources
+from export_inspector.gui.appearance import AppearanceSettings, apply_appearance
 from export_inspector.gui.chips import Chip
 from export_inspector.gui.main_window import MainWindow
 from tests.gui_snapshot import FIXTURES, Snapshot, each_row_detail
@@ -430,6 +432,33 @@ def test_steam_pickers_add_filters_and_an_empty_result_recovers(steam_tab) -> No
     chips(steam_tab.active_filters)[-1].click()
     assert status.text() == "4/4"
     assert steam_tab.details.heading.text()
+
+
+@pytest.mark.parametrize("key", ["Up", "Down", "Home", "End", "PageUp", "PageDown", "A"])
+def test_steam_picker_keys_open_the_list_instead_of_filtering(window, steam_tab, key) -> None:
+    window.show()
+    window.tabs.setCurrentWidget(steam_tab)
+    picker = steam_tab.pickers["tags"]
+    QTest.keyClick(picker, getattr(Qt, f"Key_{key}"))
+    assert picker.view().isVisible()
+    assert steam_tab.filters == []
+    picker.hidePopup()
+
+
+def test_steam_details_follow_the_detail_text_size(steam_tab) -> None:
+    def chip():
+        return steam_tab.details.chips[("tags", "action")]
+
+    before = chip().sizeHint().height()
+    family = chip().font().family()
+    try:
+        apply_appearance(AppearanceSettings(detail_family="Monospace", detail_point_size=30))
+        assert (chip().font().pointSize(), chip().font().family()) == (30, family)
+        assert chip().sizeHint().height() > before
+        steam_tab.details.show_details(steam_tab.library.games[0])  # new chips too
+        assert chip().font().pointSize() == 30
+    finally:
+        apply_appearance(AppearanceSettings())
 
 
 def test_steam_tab_keeps_filters_that_still_exist_after_a_reload(steam_tab, tmp_path) -> None:

@@ -197,6 +197,8 @@ def test_cli_commands(module, zip_path) -> None:
         (["search", "--after", "2026-03-02", "--timezone", "UTC"], "Showing 1 of 1"),
         (["titles", "--type", "show"], "Showing 2 of 2"),
         (["lists", "alice"], "watchlist #1  Unseen Sample (2024) [show]"),
+        (["search", "--type", "episode", "pilot"], "S01E01 Pilot"),
+        (["titles", "--type", "show", "harbor"], "Showing 1 of 1"),
         (["show", "3"], "Your rating: 8/10"),
         (["search", "--merge-hours", "0"], "Showing 8 of 8"),
         (["show", "harbor"], "S01E01 Pilot  2026-03-02 00:30  (2 plays)"),

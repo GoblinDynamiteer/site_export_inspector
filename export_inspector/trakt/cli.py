@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from export_inspector.arguments import parse_args_with_query
 from export_inspector.matching import matches_query
 from export_inspector.trakt.details import play_details_text, title_details_text
 from export_inspector.trakt.formatting import (
@@ -129,7 +130,7 @@ def parse_args() -> argparse.Namespace:
 
     show = commands.add_parser("show", parents=[common], help="Show one play or title in detail.")
     show.add_argument("target", help="A number from search, or a movie or show title.")
-    return parser.parse_args()
+    return parse_args_with_query(parser)
 
 
 def print_limited(rows: list[str], limit: int) -> None:

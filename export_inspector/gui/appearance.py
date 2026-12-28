@@ -19,6 +19,7 @@ TEXT_SCALE_MAX = 250
 TEXT_SCALE_STEP = 10
 DETAIL_POINT_SIZE_MAX = 72
 DETAIL_PANE_PROPERTY = "exportInspectorDetailPane"
+DETAIL_SIZE_PROPERTY = "exportInspectorDetailSize"
 _system_font: QFont | None = None
 
 
@@ -100,6 +101,14 @@ def detail_font(appearance: AppearanceSettings) -> QFont:
     return font
 
 
+def detail_size_font(appearance: AppearanceSettings) -> QFont:
+    """Return the interface font in the size of the detail panes."""
+    font = interface_font(appearance)
+    if appearance.detail_point_size:
+        font.setPointSize(appearance.detail_point_size)
+    return font
+
+
 def monospace_families() -> list[str]:
     """Return the selectable fixed-pitch font families, sorted by name.
 
@@ -118,19 +127,28 @@ def use_detail_font(widget: QWidget) -> None:
     widget.setFont(detail_font(load_appearance()))
 
 
+def use_detail_size(widget: QWidget) -> None:
+    """Like ``use_detail_font``, for a detail pane that keeps the interface font family."""
+    widget.setProperty(DETAIL_SIZE_PROPERTY, True)
+    widget.setFont(detail_size_font(load_appearance()))
+
+
 def apply_appearance(appearance: AppearanceSettings) -> None:
     """Apply appearance settings to the running application without saving them.
 
     Sets the application font, refreshes every detail pane registered with
-    ``use_detail_font`` and grows table rows so the scaled text fits.
+    ``use_detail_font`` or ``use_detail_size`` and grows table rows so the scaled text fits.
     """
     font = interface_font(appearance)
     QApplication.setFont(font)
     mono = detail_font(appearance)
+    sized = detail_size_font(appearance)
     row_height = QFontMetrics(font).height() + 10
     for widget in QApplication.allWidgets():
         if widget.property(DETAIL_PANE_PROPERTY):
             widget.setFont(mono)
+        elif widget.property(DETAIL_SIZE_PROPERTY):
+            widget.setFont(sized)
         elif isinstance(widget, QTableView):
             header = widget.verticalHeader()
             header.resetDefaultSectionSize()
