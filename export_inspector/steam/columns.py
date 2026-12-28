@@ -52,7 +52,9 @@ KNOWN_COLUMNS = {
     ),
 }
 # Steam also has tags with these names, so they don't show which group a column is in.
-ALSO_TAGS = names("co-op, early access, local co-op, mature, online co-op, vr only")
+ALSO_TAGS = names(
+    "co-op, early access, local co-op, mature, online co-op, steam machine, vr only"
+)
 
 
 def group_columns(headers: Sequence[str]) -> list[str]:

@@ -30,6 +30,9 @@ FLAG_PICKERS = {
     "languages": "Language…",
     "tags": "Tag…",
 }
+LIST_KEYS = (
+    Qt.Key_Up, Qt.Key_Down, Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp, Qt.Key_PageDown,
+)
 
 
 def compact(combo: QComboBox) -> QComboBox:
@@ -70,7 +73,7 @@ class FlagPicker(QComboBox):
 
     def keyPressEvent(self, event) -> None:
         # Likewise for keys that change a closed combo box: open the list first.
-        if event.key() in (Qt.Key_Up, Qt.Key_Down) or event.text().strip():
+        if event.key() in LIST_KEYS or event.text().strip():
             self.showPopup()
         else:
             super().keyPressEvent(event)

@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from export_inspector.gui.appearance import use_detail_size
 from export_inspector.gui.chips import Chip, FlowLayout, clear_layout
 from export_inspector.steam.details import GROUP_TITLES, store_url
 from export_inspector.steam.formatting import (
@@ -58,6 +59,7 @@ class GameDetails(QScrollArea):
         layout.addLayout(self.rows)
         layout.addStretch(1)
         self.setWidget(page)
+        use_detail_size(self)  # A monospace font would make the chips wide.
 
     def show_details(self, game: Game) -> None:
         """Show ``game``, with the chips of the active filters checked."""

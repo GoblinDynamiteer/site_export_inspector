@@ -6,6 +6,7 @@ import argparse
 from difflib import get_close_matches
 from pathlib import Path
 
+from export_inspector.arguments import parse_args_with_query
 from export_inspector.steam.details import game_details_text
 from export_inspector.steam.formatting import (
     SCORE_TITLES,
@@ -74,7 +75,7 @@ def parse_args() -> argparse.Namespace:
 
     show = commands.add_parser("show", parents=[common], help="Show one game in detail.")
     show.add_argument("target", help="The app ID from search, or a name.")
-    return parser.parse_args()
+    return parse_args_with_query(parser)
 
 
 def flag_name(library: Library, option: str, value: str) -> str:

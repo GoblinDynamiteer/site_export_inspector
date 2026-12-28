@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import csv
 import io
+import math
+import re
 from pathlib import Path
 
 from export_inspector.steam.columns import group_columns
@@ -15,11 +17,21 @@ VALUE_COLUMNS = {*TEXT_COLUMNS, *INT_COLUMNS, "hours"}
 
 
 def parse_number(value: str) -> float | None:
-    """Return the number in a cell, or None if it has none. Accepts a decimal comma."""
+    """Return the number in a cell, or None if it has none.
+
+    Accepts a decimal comma and thousands separators. A comma before exactly three digits
+    separates thousands (``1,200``), unless the number starts with a zero (``0,125``).
+    """
+    if "," in value and "." in value:
+        thousands = "," if value.rindex(",") < value.rindex(".") else "."
+        value = value.replace(thousands, "")
+    elif re.fullmatch(r"-?[1-9]\d{0,2}(,\d{3})+", value):
+        value = value.replace(",", "")
     try:
-        return float(value.replace(",", "."))
+        number = float(value.replace(",", "."))
     except ValueError:
         return None
+    return number if math.isfinite(number) else None
 
 
 def load_library(path: Path) -> Library:
