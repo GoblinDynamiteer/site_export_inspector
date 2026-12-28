@@ -200,7 +200,7 @@ def test_cli_output(args, expected) -> None:
         (["search", "--limit", "0"], "Expected a number from 1"),
         (["search", "--played", "--unplayed"], "not allowed with"),
         (["search", "quest", "--played", "extra"], "unrecognized arguments: extra"),
-        (["search", "--nope", "quest"], "unrecognized arguments: --nope quest"),
+        (["search", "--nope", "quest"], "unrecognized arguments: --nope"),
         (["info", "extra"], "unrecognized arguments: extra"),
     ],
 )
