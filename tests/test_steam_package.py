@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import json
 import subprocess
 import sys
 from itertools import combinations
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from export_inspector.steam import columns, details, formatting, loader, models, search
+from export_inspector.steam import columns, details, formatting, loader, models, posters, search
 
 FIXTURE = Path(__file__).parent / "fixtures" / "steam" / "library.csv"
 # Names per group as in an export: sorted within a group, and three tags named as features.
@@ -38,7 +39,7 @@ def run_cli(*args: str, module: str = "export_inspector.steam") -> subprocess.Co
 
 
 @pytest.mark.parametrize(
-    "module", [models, columns, loader, formatting, search, details], ids=lambda m: m.__name__
+    "module", [models, columns, loader, formatting, search, details, posters], ids=lambda m: m.__name__
 )
 def test_domain_modules_do_not_import_the_cli_or_qt(module) -> None:
     tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
@@ -222,3 +223,26 @@ def test_cli_errors(args, error) -> None:
     assert result.returncode != 0
     assert error in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_poster_addresses() -> None:
+    assert posters.poster_url("1001").endswith("/steam/apps/1001/library_600x900.jpg")
+    assert "%22appid%22%3A1001" in posters.lookup_url("1001")
+    assets = {
+        "asset_url_format": "steam/apps/1001/${FILENAME}?t=5",
+        "library_capsule": "abc/library_capsule.jpg",
+        "header": "header.jpg",
+    }
+    answer = json.dumps({"response": {"store_items": [{"appid": 1001, "assets": assets}]}})
+    assert posters.listed_urls(answer.encode()) == [
+        f"{posters.IMAGE_URL}steam/apps/1001/abc/library_capsule.jpg?t=5",
+        f"{posters.IMAGE_URL}steam/apps/1001/header.jpg?t=5",
+    ]
+
+
+def test_poster_answers_without_images() -> None:
+    assert posters.listed_urls(b'{"response": {}}') == []
+    assert posters.listed_urls(b'{"response": {"store_items": [{"success": 15}]}}') == []
+    for answer in (b"<html>", b"[]", b'{"response": null}'):
+        with pytest.raises(ValueError):
+            posters.listed_urls(answer)

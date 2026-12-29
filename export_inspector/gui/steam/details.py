@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from html import escape
 
-from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
     QScrollArea,
     QVBoxLayout,
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from export_inspector.gui.appearance import use_detail_size
 from export_inspector.gui.chips import Chip, FlowLayout, clear_layout
+from export_inspector.gui.steam.posters import PosterStore
 from export_inspector.steam.details import GROUP_TITLES, store_url
 from export_inspector.steam.formatting import (
     SCORE_TITLES,
@@ -28,6 +30,7 @@ from export_inspector.steam.models import Game
 
 # A filter is a group with a name in it, or a score with the lowest value to show.
 Filter = tuple[str, str | int]
+POSTER_SIZE = QSize(200, 300)
 
 
 class GameDetails(QScrollArea):
@@ -35,8 +38,11 @@ class GameDetails(QScrollArea):
 
     filter_toggled = Signal(object)
 
-    def __init__(self) -> None:
+    def __init__(self, posters: PosterStore) -> None:
         super().__init__()
+        self.posters = posters
+        self.posters.changed.connect(self.poster_changed)
+        self.game: Game | None = None
         self.chips: dict[Filter, Chip] = {}
         self.active: set[Filter] = set()
         self.setWidgetResizable(True)
@@ -52,7 +58,14 @@ class GameDetails(QScrollArea):
         self.rows.setHorizontalSpacing(16)
         self.rows.setVerticalSpacing(10)
         page = QWidget()
-        layout = QVBoxLayout(page)
+        self.poster = QLabel()
+        self.poster.setAlignment(Qt.AlignTop | Qt.AlignHCenter)
+        self.poster.hide()
+        columns = QHBoxLayout(page)
+        columns.setSpacing(16)
+        columns.addWidget(self.poster, 0, Qt.AlignTop)
+        layout = QVBoxLayout()
+        columns.addLayout(layout, 1)
         layout.setSpacing(12)
         layout.addWidget(self.heading)
         layout.addLayout(self.rows)
@@ -63,6 +76,8 @@ class GameDetails(QScrollArea):
     def show_details(self, game: Game) -> None:
         """Show ``game``, with the chips of the active filters checked."""
         self.clear()
+        self.game = game
+        self.show_poster()
         facts = [f"{format_hours(game.hours)} played" if game.played else "No hours"]
         facts.append(f"Released {escape(game.release_date)}" if game.release_date else "No release date")
         if game.last_played:
@@ -89,6 +104,24 @@ class GameDetails(QScrollArea):
         QApplication.sendEvent(self, QEvent(QEvent.LayoutRequest))  # resizes the page
         layout.activate()
         self.verticalScrollBar().setValue(0)
+
+    def show_poster(self) -> None:
+        """Show the game's poster, or keep its place free while it is downloaded."""
+        pixmap = None
+        if self.game is not None:
+            pixmap = self.posters.pixmap(self.game.app_id, POSTER_SIZE, self.devicePixelRatioF())
+        if pixmap is not None:
+            self.poster.setPixmap(pixmap)
+            self.poster.setFixedSize(pixmap.deviceIndependentSize().toSize())
+        else:
+            self.poster.clear()
+            self.poster.setFixedSize(POSTER_SIZE)
+        coming = self.game is not None and self.posters.is_coming(self.game.app_id)
+        self.poster.setVisible(pixmap is not None or coming)
+
+    def poster_changed(self, app_id: str) -> None:
+        if self.game is not None and self.game.app_id == app_id:
+            self.show_poster()
 
     def add_row(self, title: str, entries: list[tuple[str, Filter | None]]) -> None:
         """Add a titled line of chips; one without a filter is disabled."""
@@ -140,6 +173,8 @@ class GameDetails(QScrollArea):
 
     def clear(self) -> None:
         """Show nothing."""
+        self.game = None
+        self.show_poster()
         self.chips.clear()
         self.heading.clear()
         clear_layout(self.rows)
