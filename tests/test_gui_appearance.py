@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtGui import QFontMetrics
-from PySide6.QtWidgets import QApplication, QPlainTextEdit, QTableView
+from PySide6.QtWidgets import QApplication, QLineEdit, QPlainTextEdit, QTableView
 
 from export_inspector.gui import appearance, common
 from export_inspector.gui.appearance import (
@@ -142,6 +142,28 @@ def test_settings_dialog_saves_and_clears_map_tile_key(app) -> None:
     dialog.apply()
     assert common.map_tile_key() == ""
     assert not common.app_settings().contains(common.MAP_TILE_KEY_SETTING)
+
+
+def test_map_tile_key_is_masked_until_shown(app) -> None:
+    common.save_map_tile_key("example-key")
+    dialog = SettingsDialog()
+    key_edit = dialog.source_pages["runkeeper"].map_tile_key
+    assert key_edit.echoMode() == QLineEdit.EchoMode.Password
+    assert "example-key" not in key_edit.displayText()
+    assert key_edit.show_button.text() == "Show"
+
+    key_edit.show_button.click()
+    assert key_edit.displayText() == "example-key"
+    assert key_edit.show_button.text() == "Hide"
+
+    key_edit.show_button.click()
+    assert "example-key" not in key_edit.displayText()
+    assert key_edit.text() == "example-key"
+
+    key_edit.show_button.click()
+    reopened = SettingsDialog()
+    key_edit = reopened.source_pages["runkeeper"].map_tile_key
+    assert key_edit.echoMode() == QLineEdit.EchoMode.Password
 
 
 def test_main_window_text_scale_steps(app) -> None:

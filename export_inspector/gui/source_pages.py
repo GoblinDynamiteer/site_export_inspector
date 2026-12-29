@@ -52,6 +52,28 @@ def button_row(field: QWidget, *buttons: QPushButton) -> QHBoxLayout:
     return row
 
 
+class KeyEdit(QLineEdit):
+    """A field for an API key, shown as dots until ``show_button`` is pressed.
+
+    Put ``show_button`` next to the field, for example with ``button_row``.
+    """
+
+    def __init__(self, key: str = "") -> None:
+        super().__init__(key)
+        self.setPlaceholderText("Not set")
+        self.show_button = QPushButton()
+        self.show_button.clicked.connect(
+            lambda: self.show_key(self.echoMode() == QLineEdit.EchoMode.Password)
+        )
+        self.show_key(False)
+
+    def show_key(self, shown: bool) -> None:
+        """Show the key as plain text, or as dots."""
+        self.setEchoMode(QLineEdit.EchoMode.Normal if shown else QLineEdit.EchoMode.Password)
+        self.show_button.setText("Hide" if shown else "Show")
+        self.show_button.setAccessibleName("Hide API key" if shown else "Show API key")
+
+
 class SourcePage(QWidget):
     """Settings of one export source. Nothing is saved until ``save`` is called."""
 
@@ -116,13 +138,15 @@ class SourcePage(QWidget):
                 )
             )
 
-        self.map_tile_key: QLineEdit | None = None
+        self.map_tile_key: KeyEdit | None = None
         if source.key == "runkeeper":
-            self.map_tile_key = line_edit("Not set", map_tile_key())
+            self.map_tile_key = KeyEdit(map_tile_key())
             self.map_zoom = QCheckBox("Zoom the map with the text size")
             self.map_zoom.setChecked(sources.map_follows_text_size())
             form.addRow("Map", self.map_zoom)
-            form.addRow("CARTO API key", self.map_tile_key)
+            form.addRow(
+                "CARTO API key", button_row(self.map_tile_key, self.map_tile_key.show_button)
+            )
             form.addRow(
                 hint_label(
                     "The route map uses CARTO basemap tiles, which need a key. Request a free "
