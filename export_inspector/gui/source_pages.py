@@ -153,12 +153,22 @@ class SourcePage(QWidget):
                 )
             )
 
+        self.download_posters: QCheckBox | None = None
         if source.key == "steam":
             form.addRow(
                 hint_label(
                     f'Make the file at <a href="{STEAM_EXPORT_URL}">{STEAM_EXPORT_URL}</a> with '
                     "Export to CSV. It holds only the games shown there, so clear the site's "
                     "filters first to get the whole library."
+                )
+            )
+            self.download_posters = QCheckBox("Download game posters from Steam")
+            self.download_posters.setChecked(sources.downloads_posters())
+            form.addRow("Posters", self.download_posters)
+            form.addRow(
+                hint_label(
+                    "Gets the posters of the games you look at and keeps them on this computer. "
+                    "Steam's servers can see which games those are. No login is used."
                 )
             )
 
@@ -240,6 +250,8 @@ class SourcePage(QWidget):
         if self.merge_repeats is not None:
             app_settings().setValue(sources.MERGE_REPEATS_SETTING, self.merge_repeats.isChecked())
             app_settings().setValue(sources.MERGE_HOURS_SETTING, self.merge_hours.value())
+        if self.download_posters is not None:
+            app_settings().setValue(sources.POSTERS_SETTING, self.download_posters.isChecked())
 
 
 class FirstStartDialog(QDialog):

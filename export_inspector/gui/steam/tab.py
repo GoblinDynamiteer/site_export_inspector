@@ -5,11 +5,20 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QComboBox, QMessageBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QComboBox,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from export_inspector.gui.chips import Chip, FlowLayout, clear_layout
-from export_inspector.gui.sources import SourceBar, source_path
+from export_inspector.gui.common import app_settings, settings_text
+from export_inspector.gui.sources import SourceBar, downloads_posters, source_path
 from export_inspector.gui.steam.details import Filter, GameDetails
+from export_inspector.gui.steam.posters import PosterPage, PosterStore
 from export_inspector.gui.table_view import Row, TableView
 from export_inspector.steam.formatting import (
     SCORE_TITLES,
@@ -30,6 +39,7 @@ FLAG_PICKERS = {
     "languages": "Language…",
     "tags": "Tag…",
 }
+VIEW_SETTING = "steam/view"
 LIST_KEYS = (
     Qt.Key_Up, Qt.Key_Down, Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp, Qt.Key_PageDown,
 )
@@ -132,7 +142,7 @@ def game_row(game: Game) -> Row:
 
 
 class SteamTab(QWidget):
-    """Tab that loads a Steam library CSV and shows the games in a filtered table."""
+    """Tab that loads a Steam library CSV and shows the games in a filtered table or poster grid."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -140,7 +150,8 @@ class SteamTab(QWidget):
         self.filters: list[Filter] = []
         self.source_bar = SourceBar("steam")
         self.source_bar.load_requested.connect(self.load_export)
-        self.details = GameDetails()
+        self.posters = PosterStore(self)
+        self.details = GameDetails(self.posters)
         self.details.filter_toggled.connect(self.toggle_filter)
         self.games = TableView("Games", HEADERS, 0, 1, True, self.details)
 
@@ -159,6 +170,26 @@ class SteamTab(QWidget):
         self.active_filters.cleared.connect(self.clear_filters)
         self.games.add_filter_row(self.active_filters)
 
+        self.poster_page = PosterPage(
+            self.posters, lambda index: self.games.row_at(index).details()
+        )
+        self.poster_page.settings_requested.connect(
+            lambda: self.source_bar.settings_requested.emit("steam")
+        )
+        self.games.add_view(self.poster_page, self.poster_page.view)
+        self.table_button = QPushButton("Table")
+        self.posters_button = QPushButton("Posters")
+        view_buttons = QButtonGroup(self)
+        for button in (self.table_button, self.posters_button):
+            button.setCheckable(True)
+            view_buttons.addButton(button)
+            self.games.add_filter(button)
+        saved_view = settings_text(VIEW_SETTING)
+        (self.posters_button if saved_view == "posters" else self.table_button).setChecked(True)
+        view_buttons.buttonClicked.connect(self.choose_view)
+        self.show_view()
+        self.refresh_posters()
+
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 18, 18, 18)
         root.setSpacing(14)
@@ -168,6 +199,28 @@ class SteamTab(QWidget):
     def refresh_source(self) -> None:
         """Pick up changed source settings; a new path is used at the next Load."""
         self.source_bar.refresh()
+        self.refresh_posters()
+
+    def refresh_posters(self) -> None:
+        """Follow the download setting, and try failed downloads again."""
+        enabled = downloads_posters()
+        self.posters.set_enabled(enabled)
+        self.posters.retry_failed()
+        self.poster_page.update_hint(bool(self.library.games), enabled)
+        self.poster_page.view.viewport().update()
+        self.details.show_poster()
+
+    def choose_view(self) -> None:
+        """Show the view of the pressed button, also the next time the app starts."""
+        app_settings().setValue(VIEW_SETTING, "posters" if self.posters_button.isChecked() else "table")
+        self.show_view()
+
+    def show_view(self) -> None:
+        """Show the games as a table or as posters, as the buttons say."""
+        if self.posters_button.isChecked():
+            self.games.show_view(self.poster_page, self.poster_page.view)
+        else:
+            self.games.show_view(self.games.table, self.games.table)
 
     def load_export(self) -> None:
         """Load the CSV set in the source settings, warning in a dialog if loading fails."""
@@ -182,6 +235,7 @@ class SteamTab(QWidget):
         except (Exception, SystemExit) as exc:
             QMessageBox.critical(self, "Load failed", str(exc))
             return
+        self.refresh_posters()
         counts = {group: self.library.counts(group) for group in GROUPS}
         for group, picker in self.pickers.items():
             picker.set_names(counts[group])

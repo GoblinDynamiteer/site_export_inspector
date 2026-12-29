@@ -8,11 +8,13 @@ from dataclasses import dataclass
 from PySide6.QtCore import QModelIndex, QSortFilterProxyModel, Qt
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QPlainTextEdit,
+    QStackedWidget,
     QTableView,
     QVBoxLayout,
     QWidget,
@@ -116,6 +118,10 @@ class TableView(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(stretch_column, QHeaderView.Stretch)
         self.table.selectionModel().currentRowChanged.connect(self.show_details)
 
+        self.views = QStackedWidget()
+        self.views.addWidget(self.table)
+        self.active_view: QAbstractItemView = self.table
+
         self.detail_text = detail_pane or TextDetails()
 
         filter_box = QGroupBox("Filter")
@@ -126,7 +132,7 @@ class TableView(QWidget):
         self.filter_layout.addWidget(self.filter_edit, 1)
         self.filter_layout.addWidget(self.status_label)
         table_box = QGroupBox(name)
-        QVBoxLayout(table_box).addWidget(self.table)
+        QVBoxLayout(table_box).addWidget(self.views)
         detail_box = QGroupBox("Details")
         QVBoxLayout(detail_box).addWidget(self.detail_text)
         layout = QVBoxLayout(self)
@@ -142,12 +148,32 @@ class TableView(QWidget):
         """Put a widget on its own line below the filters."""
         self.filter_page.addWidget(widget)
 
+    def add_view(self, page: QWidget, view: QAbstractItemView) -> None:
+        """Add another way to show the rows: ``view``, somewhere in ``page``. It shares the
+        table's filter, sort order and selected row. Show it with ``show_view``."""
+        view.setModel(self.proxy)
+        view.setSelectionModel(self.table.selectionModel())
+        self.views.addWidget(page)
+
+    def show_view(self, page: QWidget, view: QAbstractItemView) -> None:
+        """Switch to a page from ``add_view``, or to ``table``, at the selected row."""
+        self.views.setCurrentWidget(page)
+        self.active_view = view
+        current = self.table.currentIndex()
+        if current.isValid():
+            self.table.selectRow(current.row())  # Other views select just one cell.
+            view.scrollTo(self.table.currentIndex())
+
+    def row_at(self, index: QModelIndex) -> Row:
+        """Return the row at an index of the table or another view."""
+        return self.proxy.rows[self.proxy.mapToSource(index).row()]
+
     def set_accepted(self, accepted: set[int] | None) -> None:
         """Keep only the rows at these positions, along with the text filter; None keeps all."""
         self.proxy.set_accepted(accepted)
         self.update_status()
         if self.table.currentIndex().isValid():
-            self.table.scrollTo(self.table.currentIndex())
+            self.active_view.scrollTo(self.table.currentIndex())
         elif self.proxy.rowCount():
             self.table.selectRow(0)
 
@@ -180,5 +206,4 @@ class TableView(QWidget):
         if not current.isValid():
             self.detail_text.clear()
             return
-        row = self.proxy.rows[self.proxy.mapToSource(current).row()]
-        self.detail_text.show_details(row.details())
+        self.detail_text.show_details(self.row_at(current).details())

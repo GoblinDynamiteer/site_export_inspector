@@ -324,7 +324,9 @@ breweries, and venues. The Trakt tab shows the watched history, movies, shows
 with their watched episodes, and lists. The Steam tab shows the games with hours,
 scores, and release dates, and filters them by name, played or not, platform,
 feature, language, and tag. Click a score, tag, or any other chip in a game's details to
-filter on it too; a score shows the games with that score or higher.
+filter on it too; a score shows the games with that score or higher. Press `Posters` to
+show the games as a grid of posters, in the table's sort order. Posters are downloaded from
+Steam only if you turn that on in the Steam settings; see [Data Privacy](#data-privacy).
 
 ### Untappd Check-ins
 
@@ -349,6 +351,11 @@ generated indexes out of git, especially:
 - Runkeeper ZIPs, GPX files, photos, and generated map files.
 - Trakt ZIPs and extracted JSON files. They also hold account settings.
 - Steam library CSV files. Their default name can hold your Steam user name.
+
+Downloading Steam posters is off by default. When it is on, the app asks Steam's public
+servers for the images of the games you look at, so they can see which games those are. No
+login is used. The images are kept in `export_inspector/steam_posters` in your cache folder
+(`~/.cache` on Linux), and can be deleted at any time.
 
 The tools are intended to run locally against files you provide. Do not commit
 private exports or command output containing personal data.

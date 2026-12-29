@@ -32,6 +32,7 @@ INDEX_MAX_BODY_RANGE = (1000, 1_000_000)
 MERGE_REPEATS_SETTING = "trakt/merge_repeats"
 MERGE_HOURS_SETTING = "trakt/merge_hours"
 MERGE_HOURS_RANGE = (1, 48)
+POSTERS_SETTING = "steam/download_posters"
 
 
 @dataclass(frozen=True)
@@ -179,6 +180,12 @@ def merge_hours() -> int:
     except ValueError:
         return DEFAULT_MERGE_HOURS
     return max(low, min(high, value))
+
+
+def downloads_posters() -> bool:
+    """Return whether the Steam tab may download posters. Off until turned on, as it tells
+    Steam's servers which games are shown."""
+    return bool(app_settings().value(POSTERS_SETTING, False, type=bool))
 
 
 def index_max_body() -> int:
