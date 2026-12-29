@@ -117,4 +117,4 @@ def test_records_module_does_not_import_qt_or_the_cli() -> None:
         for alias in node.names
     }
     assert not {name for name in imported if name and name.startswith("PySide6")}
-    assert not imported & {"export_inspector.gmail.cli", "export_inspector.google_mail"}
+    assert "export_inspector.gmail.cli" not in imported

@@ -1,7 +1,6 @@
 """Facebook Messenger exports: loading threads, formatting, search and the CLI.
 
-The names below are re-exported (as they are from the old `messenger_chat` module)
-so `messenger.load_exports(...)` etc. work from the package too.
+The names below are re-exported so `messenger.load_exports(...)` etc. work from the package too.
 """
 
 from __future__ import annotations

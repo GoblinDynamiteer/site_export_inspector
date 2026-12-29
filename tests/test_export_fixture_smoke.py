@@ -3,14 +3,15 @@ from __future__ import annotations
 import zipfile
 from pathlib import Path
 
-from export_inspector import messenger_chat, runkeeper, untappd
+from export_inspector import runkeeper, untappd
+from export_inspector.messenger import loader, search
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def test_messenger_fixture_loads_normalized_thread() -> None:
-    messages, participants = messenger_chat.load_json_thread(
+    messages, participants = loader.load_json_thread(
         FIXTURES / "messenger" / "message_1.json"
     )
 
@@ -19,7 +20,7 @@ def test_messenger_fixture_loads_normalized_thread() -> None:
         "Alice Example",
         "Bob Example",
     ]
-    assert messenger_chat.build_message_search_texts(messages[0], "UTC")
+    assert search.build_message_search_texts(messages[0], "UTC")
 
 
 def test_untappd_fixture_loads_json_array() -> None:

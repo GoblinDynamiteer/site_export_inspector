@@ -21,7 +21,7 @@ from PySide6.QtCore import QElapsedTimer, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QLabel, QMessageBox, QWidget
 
-from export_inspector import google_mail
+from export_inspector.gmail import sqlite_index
 from export_inspector.gui import common, sources
 from export_inspector.gui.appearance import (
     AppearanceSettings,
@@ -148,9 +148,9 @@ def test_gmail_tab_loads_mbox(window, make_snapshot) -> None:
 def test_gmail_tab_loads_sqlite_index(window, make_snapshot, tmp_path) -> None:
     mbox_path = FIXTURES / "gmail" / "sample.mbox"
     index_path = tmp_path / "index.sqlite"
-    conn = google_mail.open_database(index_path, force=False)
-    count, stats = google_mail.index_mbox(mbox_path, conn, max_body_chars=4000, show_progress=False)
-    google_mail.write_index_metadata(conn, mbox_path, count, 4000, stats)
+    conn = sqlite_index.open_database(index_path, force=False)
+    count, stats = sqlite_index.index_mbox(mbox_path, conn, max_body_chars=4000, show_progress=False)
+    sqlite_index.write_index_metadata(conn, mbox_path, count, 4000, stats)
     conn.commit()
     conn.close()
     gmail = tab(window, "Google Mail")
