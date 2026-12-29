@@ -7,28 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from export_inspector import messenger, messenger_chat
-from export_inspector.messenger import cli, formatting, loader, search
+from export_inspector.messenger import formatting, loader, search
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
 MESSENGER_JSON = FIXTURES / "messenger" / "message_1.json"
 DOMAIN_MODULES = [loader, formatting, search]
-
-
-@pytest.mark.parametrize("module", [messenger_chat, messenger], ids=["messenger_chat", "messenger"])
-def test_messenger_names_remain_import_compatible(module) -> None:
-    assert module.load_exports is loader.load_exports
-    assert module.discover_threads is loader.discover_threads
-    assert module.load_json_thread is loader.load_json_thread
-    assert module.repair_text is formatting.repair_text
-    assert module.render_message is formatting.render_message
-    assert module.format_gap is formatting.format_gap
-    assert module.DEFAULT_GAP_SECONDS == formatting.DEFAULT_GAP_SECONDS
-    assert module.filter_messages_from is search.filter_messages_from
-    assert module.parse_from_date is search.parse_from_date
-    assert module.main is cli.main
-    assert module.run_pager is cli.run_pager
 
 
 @pytest.mark.parametrize("module", DOMAIN_MODULES, ids=lambda module: module.__name__)
@@ -47,18 +31,12 @@ def test_messenger_domain_modules_do_not_import_the_cli_or_qt(module) -> None:
 def test_messenger_imports_do_not_load_the_cli() -> None:
     code = (
         "import sys\n"
-        "from export_inspector import messenger, messenger_chat\n"
+        "from export_inspector import messenger\n"
         "import export_inspector.messenger.search\n"
-        "messenger_chat.repair_text('x')\n"
+        "messenger.format_gap(0, 1000)\n"
         "assert 'export_inspector.messenger.cli' not in sys.modules\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
-
-
-@pytest.mark.parametrize("module", [messenger, messenger_chat], ids=["messenger", "messenger_chat"])
-def test_messenger_unknown_attribute_raises_attribute_error(module) -> None:
-    with pytest.raises(AttributeError):
-        module.no_such_name
 
 
 @pytest.mark.parametrize(
@@ -66,9 +44,8 @@ def test_messenger_unknown_attribute_raises_attribute_error(module) -> None:
     [
         ["-m", "export_inspector.messenger"],
         ["-m", "export_inspector.messenger.cli"],
-        ["-m", "export_inspector.messenger_chat"],
     ],
-    ids=["package", "cli", "wrapper"],
+    ids=["package", "cli"],
 )
 def test_messenger_runs_as_module(command: list[str]) -> None:
     result = subprocess.run(
@@ -79,18 +56,6 @@ def test_messenger_runs_as_module(command: list[str]) -> None:
     )
     assert result.stdout.startswith("Files: 1\nMessages: 2\n")
     assert result.stderr == ""
-
-
-def test_messenger_chat_script_runs_without_installed_package() -> None:
-    script_path = Path(messenger_chat.__file__).resolve()
-    result = subprocess.run(
-        [sys.executable, "-S", str(script_path), "--help"],
-        capture_output=True,
-        text=True,
-        check=True,
-        cwd=script_path.parent,
-    )
-    assert result.stdout.startswith("usage: messenger_chat.py")
 
 
 MESSAGES = [

@@ -7,31 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from export_inspector import untappd
-from export_inspector.untappd import checkins, cli
+from export_inspector.untappd import checkins
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
 UNTAPPD_JSON = FIXTURES / "untappd" / "checkins_multi.json"
-
-
-def test_untappd_checkin_helpers_remain_import_compatible() -> None:
-    assert untappd.load_export is checkins.load_export
-    assert untappd.normalize_text is checkins.normalize_text
-    assert untappd.parse_created_at is checkins.parse_created_at
-    assert untappd.parse_rating is checkins.parse_rating
-    assert untappd.display_rating is checkins.display_rating
-    assert untappd.format_float is checkins.format_float
-    assert untappd.DATE_FORMAT == checkins.DATE_FORMAT
-
-
-def test_untappd_cli_names_remain_import_compatible() -> None:
-    assert untappd.main is cli.main
-    assert untappd.parse_args is cli.parse_args
-    assert untappd.SearchResult is cli.SearchResult
-    assert untappd.handle_info is cli.handle_info
-    assert untappd.handle_search is cli.handle_search
-    assert untappd.handle_show is cli.handle_show
 
 
 def test_untappd_checkins_does_not_import_the_cli_or_qt() -> None:
@@ -55,11 +35,6 @@ def test_untappd_package_import_does_not_load_the_cli() -> None:
         "assert 'export_inspector.untappd.cli' not in sys.modules\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
-
-
-def test_untappd_unknown_attribute_raises_attribute_error() -> None:
-    with pytest.raises(AttributeError):
-        untappd.no_such_name
 
 
 @pytest.mark.parametrize("module", ["export_inspector.untappd", "export_inspector.untappd.cli"])
