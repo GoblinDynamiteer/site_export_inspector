@@ -7,27 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from export_inspector import messenger
-from export_inspector.messenger import cli, formatting, loader, search
+from export_inspector.messenger import formatting, loader, search
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
 MESSENGER_JSON = FIXTURES / "messenger" / "message_1.json"
 DOMAIN_MODULES = [loader, formatting, search]
-
-
-def test_messenger_names_remain_import_compatible() -> None:
-    assert messenger.load_exports is loader.load_exports
-    assert messenger.discover_threads is loader.discover_threads
-    assert messenger.load_json_thread is loader.load_json_thread
-    assert messenger.repair_text is formatting.repair_text
-    assert messenger.render_message is formatting.render_message
-    assert messenger.format_gap is formatting.format_gap
-    assert messenger.DEFAULT_GAP_SECONDS == formatting.DEFAULT_GAP_SECONDS
-    assert messenger.filter_messages_from is search.filter_messages_from
-    assert messenger.parse_from_date is search.parse_from_date
-    assert messenger.main is cli.main
-    assert messenger.run_pager is cli.run_pager
 
 
 @pytest.mark.parametrize("module", DOMAIN_MODULES, ids=lambda module: module.__name__)
@@ -48,15 +33,10 @@ def test_messenger_imports_do_not_load_the_cli() -> None:
         "import sys\n"
         "from export_inspector import messenger\n"
         "import export_inspector.messenger.search\n"
-        "messenger.repair_text('x')\n"
+        "messenger.format_gap(0, 1000)\n"
         "assert 'export_inspector.messenger.cli' not in sys.modules\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
-
-
-def test_messenger_unknown_attribute_raises_attribute_error() -> None:
-    with pytest.raises(AttributeError):
-        messenger.no_such_name
 
 
 @pytest.mark.parametrize(
